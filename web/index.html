@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{HEAD}}
+<style>
+  * { box-sizing: border-box }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #070d2d }
+  body { font: 700 clamp(14px, 2.25vmin, 21px)/1.4 system-ui, sans-serif; color: #fff; overscroll-behavior: none }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; -webkit-touch-callout: none }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: clamp(12px, 3vh, 28px);
+    text-align: center; background: radial-gradient(ellipse at 50% 36%, #235ccb, #11286b 46%, #070d2d 85%) }
+  #loading[hidden], #loading [hidden] { display: none }
+  #loading img { width: min(75vw, 95vh, 600px); filter: drop-shadow(0 10px 0 #060c3499) }
+  #message { max-width: min(94vw, 600px); margin: 0; padding: 0 .4em }
+  .track { width: min(72vw, 68vh, 400px); height: 20px; background: #070d2d; padding: 4px; border: 2px solid #88cbff; border-radius: 20px }
+  #fill { height: 100%; width: 4%; background: linear-gradient(#fff384, #ffbf08); border-radius: inherit; transition: width .2s }
+  #retry { padding: .6em 1.8em; background: #ffdc37; color: #090f3b; border-radius: 1em; font: inherit; text-decoration: none }
+  #tip { margin: 0; color: #aeceff; font-size: .88em; padding: 0 12px }
+  #notices { position: absolute; bottom: 7px; right: 10px; color: #bed8fa; font: normal 11px system-ui, sans-serif }
+  @media (prefers-reduced-motion: reduce) { #fill { transition: none } }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" role="application" aria-label="Hoopin’ v2 basketball board game">This game requires WebGL 2.</canvas>
+<section id="loading" aria-label="Starting Hoopin’">
+  <img src="{{LOGO}}" alt="Hoopin’ v2">
+  <div id="track" class="track" aria-hidden="true"><div id="fill"></div></div>
+  <p id="message" role="status">Opening the arena…</p>
+  <p id="tip">Hold to shoot and release in green. Or tap once to start and again in green.</p>
+  <a id="retry" href="" hidden>Retry</a>
+  <noscript>Enable JavaScript to play.</noscript>
+  <a id="notices" href="{{LICENCES}}" download="Hoopin-licences.txt">Godot and font licenses</a>
+</section>
+{{PAYLOAD}}
+<script>{{BRIDGE}}</script>
+{{ENGINE}}
+<script>{{START}}</script>
+</body>
+</html>

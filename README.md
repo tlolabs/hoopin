@@ -1,138 +1,79 @@
-# Hoopin’
+# Hoopin’ v2
 
-Open [dist/index.html](dist/index.html) in a modern browser. This file includes the whole game, the crowd recording, the three font files and their licenses. It works offline. Opening either the top-level [index.html](index.html) or `src/index.html` directly takes you to the same built game. For offline play on another device, copy just `dist/index.html`.
+[Play offline](dist/index.html) · [Open the Godot project](godot/project.godot) · [Godot source ZIP](Hoopin-v2-Godot.zip) · [DreamHost ZIP](Hoopin-DreamHost.zip)
 
-All cards and rewards are built in. If your device blocks audio, you can keep playing without sound.
+Hoopin’ is a pass-and-play basketball race for 2–10 players, with a solo shootaround. The game runs in Godot 4.8. The court, players, ball, basket and cheering stands share a 3D arena.
 
-## Hosting and sharing
+## Take a shot
 
-Run `npm run package:dreamhost` with the `zip` command installed. Extract [Hoopin-DreamHost.zip](Hoopin-DreamHost.zip) into the web root for [hoopin.tlolabs.com](https://hoopin.tlolabs.com/). Keep `index.html`, `hoopin-share.jpg` and `apple-touch-icon.png` together at the root. Share the site URL in Messages to show the game card.
+Choose **Shootaround** on Player Select. Hold the button, the court or **Space** for about a second. Release when the meter and the dotted arc turn green. You can also tap once to start and again to shoot. If you miss the green band, let the meter come back.
 
-The 1200 × 630 preview and 180 × 180 icon use the game's own artwork. To refresh them after changing the artwork, run `node scripts/share-art.js` before packaging. The build copies the images from `src/` into `dist/`.
+![The green release cue at the top of the key](previews/release.png)
 
-## Play on one device
+The player lines up the shot. **Direct** aims at the rim. **Bank** aims off the glass. Choose a new spot with the arrows in Shootaround. Your practice tally and streak stay separate from the match.
 
-A fresh game opens Player Select with a randomized appearance for each player. Choose **2–10 players**. Leave **Teams** off for an individual race, pick **1** to play together, or choose **2–5** teams to compete. Each team needs at least two players, so five teams require ten players.
+[Two-tap cue on a phone](previews/phone.png) · [Ball in flight](previews/flight.png) · [Direct shot](previews/swish.png) · [Corner bank](previews/bank.png)
 
-Tap a portrait under **Your lineup** to edit that player's name and appearance. Pick a boy or girl, skin tone, hairstyle, hair color, uniform color, shoe style and shoe color. Teams start evenly distributed in turn order. To move a player to a different team, select their portrait and tap the team number. You can swap two players by moving each one in turn. Select **Start game** when everyone is ready.
+**Shot assist** starts on. The first green window runs from about 0.63 to 1.35 seconds, so there's time to react to the cue. Switch it off on Player Select or in **? → How to play** for a faster meter and a narrower green band. The Ice the Shooter challenge temporarily hides the guides. Reduced motion keeps the camera steady during flight.
 
-Matches and appearances resume automatically when your browser allows local storage. If another tab updates the saved game, this tab pauses. Choose **Reload game** to continue from the latest save.
+The dotted arc shows a centered release. Your actual release power, distance and bearing set the ball’s initial velocity. The same 3D simulation drives preview and flight, including gravity, backboard and rim contacts, the net and the bounce. A basket counts when the ball passes down through the rim. Cards can change the credit awarded.
 
-To return to Player Select, click the player count below the scoreboard or the people icon on a phone. You can also click any player's portrait or name on the scoreboard to open that player's setup. **Cancel** keeps your current match intact. **Play again** brings your lineup back to Player Select before a rematch.
+## Play a match
 
-1. Roll and tap one highlighted space at a time. On a touchscreen you can also swipe anywhere on the court to move one step in any of eight directions. You can turn or backtrack. Other players block their spaces, including the five shooting spots. Waiting players stay off court at Start. Finishers leave the court. If there is no legal step, movement stops.
-2. Stop early on any blue **3PT** space with **Shoot now**, or use the entire roll. An unlocked Finish stops you automatically.
-3. Only your final space counts. Resolve red penalties and orange challenges on screen. Yellow gives you **1 Heat** automatically. A yellow square with a small twinkle gives you a **Golden Square** card instead.
-4. To win an individual race, earn both red and orange credits, make four threes, satisfy any extra goals from penalties and cross Finish.
+1. Pick a lineup and tap a portrait to change the name, appearance, uniform or team. Leave teams off to race individually, choose one team to play together or compete in 2–5 teams with at least two people on each.
+2. Roll the dice and step onto highlighted neighbors. You can turn, move diagonally and backtrack. Occupied spaces block movement. You can end movement early on a blue **3PT** space.
+3. On a regular shooting turn you get up to two shots. If you still need threes on your next turn, shoot from there again or choose **Move instead** before your first attempt. Challenge shots only count toward your goals when the card says so.
+4. Earn one red and one orange credit, make four threes, clear any extra goals and reach Finish. In team play each member must meet their own goals and two teammates must reach Finish.
 
-**Everyone shares the court.** After a player lands on yellow, orange or red, the square turns gray for the rest of the match. Anyone can still walk through it or stop there, but it gives no more cards or Heat. The five shooting spots always stay active.
+![Players on the shared 3D board](previews/board.png)
 
-The court starts with **one red and two orange squares per player**. For example, four players get four reds and eight oranges, even in teams. The layout stays fixed as players finish. Once every square of a color is spent, landing on that color can still earn a missing credit without drawing another card.
+Only the last space of a move awards a card or Heat. Used red, orange and yellow tiles turn gray for everyone. If a color runs out, its spent spaces can still award a missing credit. The five shooting spots stay active.
 
-## Shooting
-
-The left corner, left wing, top of the key, right wing and right corner each have their own view. The outer lanes let players move around the three-point arc. Challenges can also send you to the free-throw line or half court. Challenge shots leave your piece in place and only count toward your goal when the card says so.
-
-Adjust **Arc**, then pull down from the ball for power. Pull sideways to aim in the opposite direction. Release to shoot or drag back to the ball to cancel. A bank shot hits the backboard, while a swish clears both the backboard and rim.
-
-You get two regular attempts per turn. If you start your next turn on a 3PT spot with shooting goals left, shoot there again or tap **Move instead** before your first attempt to roll and find a better angle. You can stop and shoot at another 3PT spot along the way.
-
-## Heat Meter and Golden Squares
-
-Each player can hold up to **five flames**. Tap the **Heat Meter** beside Power-ups and pick a reward. The extra moves apply immediately if you're moving, or on your next roll otherwise. The other rewards go into **Power-ups**.
-
-| Heat | Reward |
+| Space | Effect |
 | --- | --- |
-| 1 | +2 moves |
-| 2 | Saved Reroll |
-| 3 | Offensive Rebound |
-| 4 | Red Penalty Shield. You can also spend 4 Heat directly on a red card to block it. |
-| 5 | MVP Wild Card |
+| Yellow | Collect one Heat, up to five. Spend 1 for two moves, 2 for a reroll, 3 for a rebound, 4 for a shield or 5 for an MVP Wild Card. |
+| Yellow with a star | Draw one of six Golden Square rewards. Each game has three shared stars. |
+| Red | Draw one of 21 penalties. A shield can block the penalty while keeping the landing credit. |
+| Orange | Follow one of 40 challenges. Some use the free-throw line or half court. |
 
-Each match starts with **three Golden Squares** shared by all players. These twinkling yellow spaces stay in the same positions across rounds. The first player to land on each one draws a random golden card, then the square stays gray. No new Golden Squares appear until the next game.
+Open **?** to browse every card, the lightning button for powers and penalties, and the trophy for progress. Use the camera and palette controls to change the board view or switch between Classic, Neon and Sunset.
 
-**On Fire** takes effect immediately. The other five cards stay in **Power-ups** until you use them.
-
-| Golden card | What it does |
-| --- | --- |
-| Golden Touch | Activate before a regular shot. Your next made three counts as two baskets toward your goal. The power stays active through misses. Pressure Cooker still requires two makes in a row. |
-| Courtside Pass | Instead of rolling, choose another 3PT spot and shoot. If someone is there, swap places with them. |
-| Clean Slate | Clear all your active red penalties, including doubled goals. Lost credits and baskets stay lost. |
-| On Fire | Fill your Heat Meter to five flames. |
-| Perfect Play | Instead of rolling, choose how many steps to take, from 1 to 12. Any pending movement bonus waits for your next roll. |
-| Golden Ticket | Choose one missing red or orange credit without drawing a card. It also counts toward a doubled goal. |
-
-Courtside Pass and Perfect Play are unavailable during Foul Trouble or Turnover.
-
-## Cards and power-ups
-
-Open **? → How to play** for the complete card guide. The game saves each player's Heat and powers, the spent squares and Golden Square locations, your card draw, challenge choices, shots and bonuses with the match.
-
-When you resume a game from the version that moved Golden Squares, the game keeps the remaining twinkles in their saved locations. It counts held golden cards, active Golden Touch and a pending On Fire draw toward the three-card limit. Older saves have no record of powers already used, so only a new game guarantees exactly three Golden Squares from the start.
-
-- **21 red penalties** can change movement, shots or goals. Ankle Breaker passes movement decisions to the next opponent, or a teammate in one-team play. Turnover gives them a bonus move. Flagrant Foul draws two different penalties. Incompatible restrictions run in sequence.
-- **40 orange challenges** include dice games, shooting drills, private choices and group competitions. Follow the named player's prompts and pass the device when asked. When only one player remains, a challenge requiring a partner awards a saved reroll instead.
-- **Knockout** ends with a random draw among the remaining players after three straight rounds without an elimination. Each elimination resets the count. The winner earns a shield and four extra moves.
-- **Retracing** follows your actual steps across turns. It stops before another player's space or when your trail runs out. Forced moves never trigger another draw. Returning to Start by penalty, teleporting and swapping positions start a fresh trail. A swap exchanges the two positions simultaneously.
-- **Movement bonuses and losses** apply to your next movement roll, with a minimum of one step. Shot-only turns preserve them.
-
-Open the lightning button next to your turn to inspect your powers and active penalties.
-
-| Power | When to use it |
-| --- | --- |
-| Red Penalty Shield | After seeing a red card, block its effect and keep the landing credit. |
-| Saved Reroll | Before moving, roll again and accept the new dice. |
-| Change a Die | Before moving, choose a die and set its face. |
-| Early Stop | After at least one step, finish the move and resolve that space. |
-| Move Bank | Stop early and carry unused steps into your next movement roll. |
-| Offensive Rebound | After two regular attempts, take a third shot if you still have shooting goals. |
-| MVP Wild Card | Exchange it for a shield, reroll, Early Stop, Offensive Rebound or Move Bank. |
-
-## Pass-and-play Privacy Mode
-
-Privacy Mode starts automatically on four orange challenges. Choose a partner or opponent in public when the card asks for one. The full-screen handoff shows the next player's name, avatar, jersey number and team.
-
-1. Pass the device to that player. Everyone else looks away. Tap **I’m Ready** when only you can see the screen.
-2. Tap a choice to highlight it. You can change it until you tap **Lock In**. The choice disappears immediately and the next player gets a fresh handoff.
-3. At **Ready to Reveal**, gather around and tap **Reveal Results**. Check each player’s choice and reward or penalty, then tap **Continue** to start the next round or finish the turn.
-
-| Card | When to reveal |
-| --- | --- |
-| #13 Silence the Crowd | Every other unfinished player predicts Make or Miss. Pass back to the shooter for a public three. Reveal predictions after the shot. |
-| #21 Lockdown Defense | The attacker picks a drive, then the defender picks a lane. Reveal each round and play to two points. |
-| #24 Hero Ball | Both players choose Pass or Shoot before either choice is shown. |
-| #37 No-Look Pass | Both players choose Left, Center or Right without talking. After a miss, reveal the lanes and make fresh picks for the second attempt. |
-
-Switching apps, leaving the tab or reloading during a pick returns you to the handoff and clears the unlocked pick. Locked choices and revealed results resume with the match when local storage is available. This protects against accidental viewing during a handoff. Anyone who inspects the browser’s saved data can read the match, including locked choices.
-
-Normal play stays public, including positions, goals, powers, penalties, dice, movement and shooting. The usual game shortcuts pause during handoffs, private picks and reveals. Use **Tab** and **Enter** or **Space** to operate the buttons.
-
-## Winning as a team
-
-**Everyone on the team** must meet their own color, shooting and additional goals. Players can cross Finish as soon as they meet their own goals. Once they cross, they sit out and the game skips their turns.
-
-**Two teammates** must reach Finish. If two have already crossed, the team wins as soon as the last teammate completes their goals. A final card still needs to be resolved. If the same card qualifies two teams, the team taking the turn wins. Tap the trophy on the scoreboard for each player's colors, made shots and finish status. Team badges match the bases under the players on the court, so everyone can choose their own uniform.
+For a private choice, hand the device to the named player. That player taps **I’m ready**, selects a choice and locks it in. Reveal the results together. Switching away clears an unlocked pick. Locked choices are stored in the local save and can be read by someone inspecting that data.
 
 ## Controls
 
-**Easy mode** starts off. Switch it on in Player Select or under **? → How to play** during a match to show the full trajectory and turn the guide green for a shot that will go in. The setting applies to all players and is saved with the match. Ice the Shooter temporarily disables all aiming guides.
-
-Use the camera button for a higher view or the palette to change the arena. The question mark opens the rules.
-
-| Keyboard | Action |
+| Input | Action |
 | --- | --- |
-| Space | Roll, stop at 3PT, start aiming, release a shot or end a completed turn |
-| Arrow keys | Move one tile |
+| Tap a lit tile or swipe | Move one step |
+| Arrow keys | Move one step, or change practice spots with left and right |
 | Q / E / Z / C | Move diagonally up-left / up-right / down-left / down-right |
-| Left / right while aiming | Decrease / increase power |
-| Up / down while aiming | Raise / lower launch angle |
-| A / D while aiming | Steer left / right |
-| Escape | Cancel a shot before release |
+| Space or Enter | Roll, stop to shoot, charge and release, or end a completed turn |
+| B | Switch between Direct and Bank |
+| Esc | Cancel a charge, leave practice or dismiss an optional panel |
+| Tab, then Enter or Space | Activate a focused control |
 
-## Development
+## Files and saves
 
-Use Node.js 22.22.2 or a compatible newer release. Run `npm ci` after checkout. Use `npm run dev` for the local development server, which serves `src/index.html`. Run `npm run build` to generate the standalone file before using the shortcut. Run `npm test` to rebuild and run the rules, physics, projection, native canvas and in-memory DOM checks.
+- **Offline** — Open [dist/index.html](dist/index.html) in a modern browser with JavaScript, WebGL 2, WebAssembly and gzip support through `DecompressionStream`. Copy just that file for offline play. The [top-level shortcut](index.html) and [src shortcut](src/index.html) lead to the same release.
+- **Web hosting** — Extract [Hoopin-DreamHost.zip](Hoopin-DreamHost.zip) at the site root. Keep all files together, including the two compressed game files. The single-threaded export needs no cross-origin isolation headers. [Sharing metadata](web/head.html) targets `https://hoopin.tlolabs.com/`. Update it before packaging for a different domain. No deployment is part of the build.
+- **Saves** — When local storage is available, the web release resumes `hoopin-match-v2`. With no v2 save it can read a compatible version 5 game from `hoopin-match-v1` on the same origin. It leaves that key untouched. If another tab advances the game, reload the latest turn when prompted. Local files and hosted pages may have separate storage. The native project uses `user://hoopin-v2.json`.
+- **Godot** — Import [godot/project.godot](godot/project.godot) and press **F5**. The [standalone source archive](Hoopin-v2-Godot.zip) contains the project and its assets. See [the project guide](godot/README.md) for Godot-only checks.
+- **Original** — [v1](v1/) preserves the previous implementation, rules, assets and packaged game.
 
-The 11 × 13 layout lives in `src/board.js`. The far baseline is row zero. Movement and turn order live in `src/game.js`, with exclusive positions and trail rewinds in `src/occupancy.js`. See `src/effects.js` for red cards and goals, `src/orange.js` for challenges and `src/rewards.js` for Heat rewards and Golden Squares. The shot preview and release share the same simulation in `src/shot.js`. Older matches migrate to the wider court through `src/saves.js`. If a saved game had stacked pieces, the active player keeps their position and others move to nearby open spaces.
+## Build and verify
 
-For new private challenges, use the `secret` and `reveal` generators in `src/orange.js`. The response log holds locked picks and explicit reveal and continue actions. Only the final reveal applies effects. The handoff and editable selection live in `src/privacy.js` and `src/privacy.css`. Tests cover rule outcomes and saved prompts in `test/privacy.test.js` and exercise the built game in memory in `test/offline.test.js`.
+Use Node.js 22 or newer, Godot 4.8 Standard with the matching Web release template, and the `zip` and `unzip` commands. Set `GODOT` to the editor executable or put `godot` on the path. The scripts also recognize the local tools folder and the standard macOS application path.
+
+| Command | Result |
+| --- | --- |
+| `npm ci` | Install the locked art and test dependencies |
+| `npm run art` | Optionally regenerate the game textures, fonts, wordmark, icons and sharing card |
+| `npm run build` | Import the Godot project and write the offline and hosted releases |
+| `npm start` | Serve the built site on `127.0.0.1` at port 5173, or the port set in `PORT` |
+| `npm run dev` | Build and serve locally |
+| `npm run package` or `npm run package:dreamhost` | Rebuild both releases and both ZIPs |
+| `npm test` | Repackage and run the headless game, rules, physics, saves, framing, input, WebAssembly and archive checks |
+
+The game itself lives in [godot/](godot/). The [web adapter](web/bridge.js) handles local storage and compressed assets. [Build scripts](scripts/) assemble the two distributions and bake the original character style into the game. The [comparison suite](test/oracle.js) exercises v1 challenge decisions against the Godot implementation. The standalone project needs neither the old game nor Node.js to run.
+
+The [favicon](assets/favicon.svg) and [1200 × 630 share card](web/hoopin-share.jpg) use the v2 artwork. The [illustration prompt](assets/fast-break.txt) records the original share-card reference. The [engine and font notices](dist/licences.txt) ship with both releases.

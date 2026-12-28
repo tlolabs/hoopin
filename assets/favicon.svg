@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="arena" x2=".4" y2="1">
+      <stop stop-color="#185ded"/><stop offset="1" stop-color="#060d34"/>
+    </linearGradient>
+    <radialGradient id="leather" cx=".28" cy=".17" r=".88">
+      <stop stop-color="#ffed85"/><stop offset=".45" stop-color="#ff9b26"/><stop offset=".85" stop-color="#ff5519"/><stop offset="1" stop-color="#be2d1b"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#arena)"/>
+  <path d="M2 39 28 16 20 36 5 52 10 40Z" fill="#3de6ff"/>
+  <path d="M7 54 24 28 37 43 21 60 23 48Z" fill="#ffd429"/>
+  <g transform="rotate(-28 36 27)" fill="none" stroke="#110e2d" stroke-width="3.3" stroke-linecap="round">
+    <circle cx="36" cy="27" r="22.5" stroke="#c4f7ff" stroke-width="5.8"/>
+    <circle cx="36" cy="27" r="22" fill="url(#leather)" stroke-width="3.7"/>
+    <path d="M14 27Q36 18 58 27 M36 5Q25 26 36 49 M22 11Q33 25 21 42 M52 12Q32 25 51 43"/>
+    <path d="M20 21Q23 14 31 11" stroke="#fff7b8" stroke-width="2.2"/>
+  </g>
+</svg>

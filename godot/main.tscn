@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1_game"]
+[ext_resource type="Script" path="res://arena/bowl.gd" id="2_bowl"]
+[ext_resource type="Script" path="res://arena/board.gd" id="3_board"]
+[ext_resource type="Script" path="res://arena/shooting.gd" id="4_shot"]
+[ext_resource type="Script" path="res://audio/courtside.gd" id="5_sound"]
+
+[node name="Hoopin" type="Node3D"]
+script = ExtResource("1_game")
+
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("2_bowl")
+
+[node name="Board" type="Node3D" parent="."]
+visible = false
+script = ExtResource("3_board")
+
+[node name="ShootingCourt" type="Node3D" parent="."]
+visible = false
+script = ExtResource("4_shot")
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+near = 0.075
+far = 99.0
+
+[node name="Sound" type="Node" parent="."]
+script = ExtResource("5_sound")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Effects" type="CanvasLayer" parent="."]
+layer = 3

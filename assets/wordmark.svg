@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1376" height="544" viewBox="-8 -14 344 136">
+        <defs>
+          <radialGradient id="leather" cx=".32" cy=".16" r=".85">
+            <stop stop-color="#ffd864"/><stop offset=".52" stop-color="#ff9127"/><stop offset=".92" stop-color="#ef4a0f"/><stop offset="1" stop-color="#b32818"/>
+          </radialGradient>
+          <linearGradient id="type" x2="0%" y2="100%">
+            <stop stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#bcdeff"/>
+          </linearGradient>
+          <path id="o" fill-rule="evenodd" d="M0 9 9 0H33L40 8V50L31 59H7L0 51ZM15 14V45H25V14Z"/>
+          <g id="word">
+            <path d="M0 0H15V22H26V0H41V59H26V36H15V59H0Z"/>
+            <use href="#o" x="45"/><use href="#o" x="89"/>
+            <path fill-rule="evenodd" d="M133 0H167L174 8V31L165 40H148V59H133ZM148 13V27H159V13Z"/>
+            <path d="M178 0H193V59H178Z M197 0H212L225 28V0H240V59H225L212 32V59H197ZM245 0H260L253 23H243Z"/>
+          </g>
+        </defs>
+        <g transform="rotate(-5 140 60)" stroke="#060d2e" stroke-linejoin="round">
+          <g transform="rotate(-34 46 53)" stroke-width="4.5">
+            <circle cx="46" cy="53" r="39" fill="url(#leather)" stroke-width="6"/>
+            <path d="M7 52Q40 38 85 54 M47 14Q29 44 46 92 M22 23Q48 45 19 81 M73 25Q37 44 72 82" fill="none"/>
+            <path d="M16 42Q21 27 38 22" stroke="#ffe987" stroke-linecap="round" fill="none" stroke-width="3"/>
+          </g>
+          <path d="M2 79 280 78 16 97 64 85Z" fill="#ffae1b" stroke-width="5"/>
+          <g transform="translate(59,19) skewX(-12)">
+            <use href="#word" y="6" stroke-width="13" fill="#0a2053"/>
+            <use href="#word" y="4" stroke-width="5" stroke="#3465c4" fill="#3465c4"/>
+            <use href="#word" stroke-width="9" fill="#060d2e"/>
+            <use href="#word" fill="url(#type)" stroke="none"/>
+          </g>
+          <path d="M94 92 282 80 277 90Z" fill="#ff7814" stroke-width="4"/>
+        </g>
+      
+  <g transform="translate(250 78) rotate(-6) skewX(-12)" stroke-linejoin="round">
+    <path d="M0 4 6 0H68L64 31 59 35H-6Z" fill="#953017" stroke="#060d2e" stroke-width="6"/>
+    <path d="M0 1 6 -3H68L64 27 59 31H-6Z" fill="#ffb916" stroke="#060d2e" stroke-width="5"/>
+    <path d="M4 3 8 0H64L63 5H4Z" fill="#ffeb69"/>
+    <path d="M6 4H15L19 19 24 4H33L23 26H13Z M34 4H54L58 8V15L43 20H57V26H33V16L49 11V10H41V12H34Z" fill="#081238"/>
+  </g>
+</svg>
