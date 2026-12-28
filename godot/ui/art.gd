@@ -68,7 +68,7 @@ static func crop(texture: Texture2D, region: Rect2) -> AtlasTexture:
 
 
 static func face(look: Dictionary, number: int) -> AtlasTexture:
-	return crop(player(look, number), Rect2(65, 12, 310, 290))
+	return crop(player(look, number), Rect2(53, 0, 342, 294))
 
 
 static func layer(key: String) -> AtlasTexture:

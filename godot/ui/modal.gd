@@ -2,7 +2,7 @@ extends "res://ui/view.gd"
 
 const POWER_INFO := {
 	"shield": "Block a red penalty and keep the landing credit.",
-	"reroll": "Roll again before taking a step. You keep the new dice.",
+	"reroll": "Roll again before taking a step. You keep the new roll.",
 	"change": "Set one die before taking a step.",
 	"stop": "After at least one step, finish the move on your current tile.",
 	"bank": "Stop early and add the unused steps to your next roll.",
@@ -279,8 +279,8 @@ func power_choice() -> void:
 					var other := game.occupant(cell)
 					options[cell] = Shot.SPOTS[i] + ("  ·  Swap with " + g.players[other].name if other >= 0 else "")
 		"change":
-			if state.has("die"):
-				paragraph("Set die %d to…" % (state.die + 1))
+			if g.dice.size() == 1 or state.has("die"):
+				paragraph("Set your die to…" if g.dice.size() == 1 else "Set die %d to…" % (state.die + 1))
 				grid(range(1, 7), "set_face", 3)
 			else:
 				for i in g.dice.size():
@@ -369,15 +369,16 @@ func palette() -> void:
 func help() -> void:
 	headline("How to play", "HOOPIN’   ·   V2")
 	var assist := bool(state.assist)
-	choice("Shot assist   ·   " + ("On" if assist else "Off"), "assist", null, false, assist)
+	choice("Shooting   ·   " + ("Easy" if assist else "Standard"), "assist", null, false, assist)
 	choice("Reduced motion   ·   " + ("On" if prefs.reduced else "Off"), "reduced", null, false, prefs.reduced)
 	subhead("Shoot")
-	paragraph("Hold the court, shoot button or Space. Release in green. You can also tap once to start the meter and again to shoot. Miss the window? It comes back. Escape cancels.", WHITE, LEFT)
-	paragraph("The shooter aims for you. Direct goes straight to the rim. Bank uses the backboard. B switches between them. Shot assist widens and slows the release window. Ice the Shooter hides the guides.", MUTED, LEFT)
+	paragraph("Choose Direct for the rim or Bank for the glass. B switches shots. In Standard, adjust Aim with left and right, and Arc with up and down. Follow the orange hint until the target turns green.", WHITE, LEFT)
+	paragraph("Hold Space, the court or the shoot button. Release in green. You can also tap to start the meter and tap again to shoot. The meter comes back. Escape cancels.", WHITE, LEFT)
+	paragraph("Easy lines up the shot and gives you a wider, slower window. Switch modes above. Ice the Shooter hides the guides. Q and E change spots in shootaround. R resets your aim and arc.", MUTED, LEFT)
 	if state.get("can_practice"):
 		choice("Try shootaround", "practice")
 	subhead("Race to Finish")
-	paragraph("Roll the dice. Tap a lit neighboring tile or swipe one step in any direction. Use the arrows or Q, E, Z and C for diagonals. Space rolls, stops to shoot or ends your turn.", WHITE, LEFT)
+	paragraph("Roll one die each turn. Cards and powers can change the roll. Tap a lit tile or swipe one step. Use the arrows or Q, E, Z and C for diagonals. Space rolls, stops to shoot or ends your turn.", WHITE, LEFT)
 	paragraph("Get one orange and one red credit, make four threes and clear extra goals. You may backtrack but cannot share a space. Finish stops you when you qualify.", MUTED, LEFT)
 	paragraph("Stop early on any blue tile to shoot twice. Start your next turn there to shoot again or move instead. Challenge shots count only when a card says so.", MUTED, LEFT)
 	subhead("Heat and cards")

@@ -18,6 +18,7 @@ const FLOORS := {
 const WINDUP := 0.17
 const DOTS := 19
 const GUIDE := Color("#fff5c5")
+const ADJUST := Color("#ffad42")
 const READY := Color("#50ffad")
 const DECK := [
 	Vector3(-9, 0, -3.4), Vector3(9, 0, -3.4), Vector3(9, 0, 16.6), Vector3(-9, 0, 16.6),
@@ -39,6 +40,10 @@ var preview_material := ShaderMaterial.new()
 var aimed := false
 var spot := 2
 var bank := false
+var angle := 0
+var arc := Shot.DEFAULT_ARC
+var target_power := Shot.CENTER
+var hint := ""
 var blind := false
 var assisted := true
 var reduced := false
@@ -80,7 +85,7 @@ func _ready() -> void:
 	trace.visible = false
 
 
-func open(view: Camera3D, at: int, look: Dictionary, number: int, style: String, assist: bool, glass: bool, hidden_aim: bool) -> void:
+func open(view: Camera3D, at: int, look: Dictionary, number: int, style: String, assist: bool, glass: bool, hidden_aim: bool, direction := 0, loft := Shot.DEFAULT_ARC) -> void:
 	camera = view
 	spot = at
 	blind = hidden_aim
@@ -92,7 +97,6 @@ func open(view: Camera3D, at: int, look: Dictionary, number: int, style: String,
 	goal.pulse(0)
 	goal.set_theme(style)
 	wood.albedo_texture = FLOORS[style]
-	var yaw := deg_to_rad(Shot.BEARING[spot])
 	if not avatar or avatar.look != look or avatar.number != number:
 		if avatar:
 			avatar.hide()
@@ -102,22 +106,30 @@ func open(view: Camera3D, at: int, look: Dictionary, number: int, style: String,
 		avatar.name = "Shooter"
 		avatar.make(look, number)
 	avatar.show()
-	avatar.rotation.y = yaw
+	bank = glass
+	set_line(direction, loft)
+
+
+func set_line(direction: int, loft: int) -> void:
+	angle = 0 if assisted else direction
+	arc = Shot.DEFAULT_ARC if assisted else loft
+	# Turn around the shooting hand, keeping the physical release point
+	# fixed at the spot used by the guide and the simulation.
+	avatar.rotation.y = deg_to_rad(Shot.BEARING[spot] - angle)
+	avatar.loft = deg_to_rad(arc - Shot.DEFAULT_ARC)
 	avatar.position = Shot.release_at(spot) - Vector3.UP * Shot.RELEASE - avatar.basis * Shooter.OFFSET
 	player_shadow.position = avatar.position + Vector3.UP * 0.018
 	highlight.position = avatar.position + Vector3.UP * 0.023
-	set_bank(glass)
 	ball.position = avatar.pose(clock, 0, 0, reduced)
-	ball.rotation = Vector3(0.24, yaw - 0.24, -0.49)
+	ball.rotation = Vector3(0.24, avatar.rotation.y - 0.24, -0.49)
 	move_shadow()
-
-
-func set_bank(use_glass: bool) -> void:
-	bank = use_glass
-	preview = Shot.simulate(spot, Shot.CENTER, assisted, bank)
+	target_power = Shot.target_power(spot, assisted, bank, arc)
+	preview = Shot.simulate(spot, target_power, assisted, bank, angle, arc)
+	hint = "" if assisted or blind else Shot.alignment_hint(spot, bank, angle, arc, preview)
 	guides.visible = not blind
 	aimed = false
-	preview_material.set_shader_parameter("tint", GUIDE)
+	goal.highlight(false)
+	preview_material.set_shader_parameter("tint", GUIDE if hint.is_empty() else ADJUST)
 	for i in DOTS:
 		var t: float = preview.event_time * (i + 0.52) / DOTS
 		var p := Shot.sample(preview, t)
@@ -126,7 +138,7 @@ func set_bank(use_glass: bool) -> void:
 
 
 func aim(power: float) -> void:
-	var ready := Shot.green(power, assisted) and not blind
+	var ready := hint.is_empty() and Shot.green(power, assisted, target_power) and not blind
 	if ready == aimed:
 		return
 	aimed = ready
@@ -149,12 +161,34 @@ func frame(screen: Vector2) -> void:
 		launch_fov = 65.0
 	launch_camera = Transform3D(Basis.IDENTITY, eye).looking_at(target)
 	launch_camera = launch_camera.rotated_local(Vector3.RIGHT, -0.116)
+	if not assisted:
+		frame_arc()
 	# Follow the shot over the shoulder, easing towards a higher three-
 	# quarter view of the rim. On reduced motion the camera stays planted.
 	var side := -1.0 if spot >= 3 and spot <= 4 else 1.0
 	var finish := n * (5.35 if ratio > 0.72 else 6.35) + Vector3.UP * 3.71 + right * side * minf(1.22, ratio)
 	close_camera = Transform3D(Basis.IDENTITY, finish).looking_at(Shot.RIM - Vector3.UP * 0.32)
 	place_camera(true)
+
+
+func frame_arc() -> void:
+	# Fit the selected arc below the heading and leave headroom for a
+	# full-strength miss. Reduced motion uses this same view for the flight.
+	var local := launch_camera.inverse()
+	var origin := Shot.release_at(spot)
+	var extent := tan(deg_to_rad(launch_fov * 0.5))
+	var extra := 0.0
+	for power in [target_power, 1.0]:
+		var v := Shot.launch(spot, power, false, bank, angle, arc)
+		var limit := atan(extent * (0.64 if power == target_power else 0.90))
+		# The highest apparent point is on the way up, before the apex.
+		for step in range(2, 13):
+			var t := v.y / Shot.G * step / 12.0
+			var point := local * (origin + v * t - Vector3.UP * (0.5 * Shot.G * t * t))
+			extra = maxf(extra, atan2(point.y, -point.z) - limit)
+	var lift := extra * 0.54
+	launch_camera = launch_camera.rotated_local(Vector3.RIGHT, lift)
+	launch_fov += rad_to_deg(lift) * 2.6
 
 
 func place_camera(reframe := false) -> void:
@@ -173,7 +207,8 @@ func place_camera(reframe := false) -> void:
 		var point := Shot.sample(flight, minf(elapsed, flight.event_time))
 		var outward := Shot.outwards(spot)
 		var distance := (pose.origin - point).dot(outward)
-		var close := maxf(0, 4.65 - distance)
+		var cushion := 4.65 if assisted else maxf(4.65, (point.y - Shot.RIM.y) * 1.68)
+		var close := maxf(0, cushion - distance)
 		pose.origin += outward * close * close / (close + 0.19)
 		var extent := tan(deg_to_rad(camera.fov * 0.5))
 		var relative := pose.inverse() * point
@@ -216,7 +251,7 @@ static func correction(angle: float, limit: float) -> float:
 
 
 func release(power: float) -> Dictionary:
-	flight = Shot.simulate(spot, power, assisted, bank)
+	flight = Shot.simulate(spot, power, assisted, bank, angle, arc)
 	elapsed = -WINDUP if not reduced else 0.0
 	goal.highlight(false)
 	guides.visible = false

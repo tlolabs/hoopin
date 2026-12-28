@@ -22,7 +22,13 @@ const MAX_FLIGHT := 7.0
 const CENTER := 0.60
 const TAP_TIME := 0.18
 const ASSIST_SPAN := 0.22
-const STANDARD_SPAN := 0.105
+const STANDARD_SPAN := 0.065
+const DEFAULT_ARC := 52
+const MIN_ARC := 44
+const MAX_ARC := 63
+const MAX_AIM := 10
+const SPEED_MIN := 1.7
+const SPEED_SCALE := 12.5
 
 
 static func sweep_time(assisted: bool) -> float:
@@ -33,10 +39,10 @@ static func level(seconds: float, assisted: bool) -> float:
 	return pingpong(maxf(0, seconds) / sweep_time(assisted), 1.0)
 
 
-static func timing_hint(seconds: float, assisted: bool) -> String:
+static func timing_hint(seconds: float, assisted: bool, target := CENTER) -> String:
 	# On the return sweep a low meter value means the player released late.
 	var rising := floori(seconds / sweep_time(assisted)) % 2 == 0
-	var early := (level(seconds, assisted) < CENTER) == rising
+	var early := (level(seconds, assisted) < target) == rising
 	return "Release a little later" if early else "Release a little sooner"
 
 
@@ -44,8 +50,8 @@ static func span(assisted: bool) -> float:
 	return ASSIST_SPAN if assisted else STANDARD_SPAN
 
 
-static func green(power: float, assisted: bool) -> bool:
-	return absf(power - CENTER) <= span(assisted) + 0.000001
+static func green(power: float, assisted: bool, target := CENTER) -> bool:
+	return absf(power - target) <= span(assisted) + 0.000001
 
 
 static func outwards(spot: int) -> Vector3:
@@ -56,26 +62,89 @@ static func release_at(spot: int) -> Vector3:
 	return outwards(spot) * DISTANCE[spot] + Vector3.UP * RELEASE
 
 
-# Inside the release window the shooter absorbs small timing errors. Beyond it
-# change the launch speed continuously. No score flag or post-release steering.
-static func range_error(power: float, assisted: bool) -> float:
+# Unfold the bounce in the glass. These are the horizontal metres a ball
+# would travel at its incoming speed, accounting for both components of drag.
+static func bank_vector(spot: int) -> Vector3:
+	var origin := release_at(spot)
+	var face := BOARD_Z + BALL
+	var before := origin.z - face
+	var after := -face / RESTITUTION
+	var total := before + after
+	return Vector3(-origin.x * total / (before + TANGENT * after), 0, -total)
+
+
+static func target_angle(spot: int, bank: bool) -> int:
+	if not bank:
+		return 0
+	# Positive angles always point to the shooter's right.
+	return roundi(-rad_to_deg((-outwards(spot)).signed_angle_to(bank_vector(spot), Vector3.UP)))
+
+
+static func starting_angle(spot: int) -> int:
+	# From the sides, square up between the rim and the glass. Either line
+	# takes just a few nudges. Straight-on shots already face both targets.
+	return roundi(0.5 * target_angle(spot, true))
+
+
+static func target_power(spot: int, assisted: bool, bank: bool, arc := DEFAULT_ARC) -> float:
+	if assisted:
+		return CENTER
+	# Solve y = x tan(theta) - g x² / (2 v² cos²(theta)) at rim height.
+	var distance: float = bank_vector(spot).length() if bank else DISTANCE[spot]
+	var theta := deg_to_rad(clampi(arc, MIN_ARC, MAX_ARC))
+	var rise := distance * tan(theta) - (RIM.y - RELEASE)
+	var speed := distance * sqrt(G / (2.0 * rise)) / cos(theta)
+	return (speed - SPEED_MIN) / SPEED_SCALE
+
+
+static func alignment_hint(spot: int, bank: bool, angle: int, arc: int, preview: Dictionary) -> String:
+	var desired := target_angle(spot, bank)
+	if angle != desired:
+		return "Aim right" if angle < desired else "Aim left"
+	# A flat free throw can graze the rim. A steep bank can clear the
+	# board. Check both edges before recommending this release window.
+	var target := target_power(spot, false, bank, arc)
+	for offset in [0.0, -STANDARD_SPAN, STANDARD_SPAN]:
+		var shot := preview if offset == 0.0 else simulate(spot, target + offset, false, bank, angle, arc)
+		if not shot.made or shot.banked != bank:
+			return "Raise the arc" if arc < DEFAULT_ARC else "Lower the arc"
+	return ""
+
+
+static func launch(spot: int, power: float, assisted: bool, bank: bool, angle := 0, arc := DEFAULT_ARC) -> Vector3:
+	if assisted:
+		return easy_launch(spot, power, bank)
+	var theta := deg_to_rad(clampi(arc, MIN_ARC, MAX_ARC))
+	var bearing := deg_to_rad(clampi(angle, -MAX_AIM, MAX_AIM))
+	var forward := (-outwards(spot)).rotated(Vector3.UP, -bearing)
+	var target := target_power(spot, false, bank, arc)
+	# Fine speed control around the sweet spot, stronger impulses outside.
+	# The player's two angles are independent of strength throughout.
+	var offset := clampf(power, 0.0, 1.0) - target
+	var fine := clampf(offset, -STANDARD_SPAN, STANDARD_SPAN)
+	var speed := SPEED_MIN + SPEED_SCALE * target
+	speed += 0.015 * fine / STANDARD_SPAN + 1.85 * tanh((offset - fine) * 5.5)
+	return (forward * cos(theta) + Vector3.UP * sin(theta)) * speed
+
+
+# Easy retains the original timing, aim assistance and flight durations.
+static func range_error(power: float) -> float:
 	var offset := clampf(power, 0, 1) - CENTER
-	var band := span(assisted)
+	var band := ASSIST_SPAN
 	var error := absf(offset)
 	if error <= band:
 		return 0.046 * offset / band
-	var gain := 6.0 if assisted else 7.5
 	# Even a badly mistimed release should be a believable attempt. Soften
 	# the extremes while retaining the fine control near the wire.
-	var extra := (error - band) * (gain if offset < 0 else 9.5)
+	var extra := (error - band) * (6.0 if offset < 0 else 9.5)
 	return signf(offset) * (0.046 + 1.45 * tanh(extra / 1.45))
 
 
-static func launch(spot: int, power: float, assisted: bool, bank: bool) -> Vector3:
+static func easy_launch(spot: int, power: float, bank: bool) -> Vector3:
 	var start := release_at(spot)
 	var distance: float = DISTANCE[spot]
 	var duration := 0.98 + distance * 0.052 + (0.055 if bank else 0.0)
-	var error := range_error(power, assisted)
+	var error := range_error(power)
 	var outward := outwards(spot)
 	# Once the release is well outside the window, the wrist also turns
 	# off line. A maximum-power throw shouldn't be another perfect bank.
@@ -99,9 +168,9 @@ static func launch(spot: int, power: float, assisted: bool, bank: bool) -> Vecto
 	return velocity
 
 
-static func simulate(spot: int, power: float = CENTER, assisted: bool = true, bank: bool = false) -> Dictionary:
+static func simulate(spot: int, power := CENTER, assisted := true, bank := false, angle := 0, arc := DEFAULT_ARC) -> Dictionary:
 	var point := release_at(spot)
-	var velocity := launch(spot, power, assisted, bank)
+	var velocity := launch(spot, power, assisted, bank, angle, arc)
 	var samples := PackedVector3Array([point])
 	var glass_time := -1.0
 	var rim_time := -1.0
@@ -167,13 +236,15 @@ static func simulate(spot: int, power: float = CENTER, assisted: bool = true, ba
 	var banked := glass_time > 0
 	var rimmed := rim_time > 0
 	var swish := made and not banked and not rimmed
-	var label := "Short" if power < CENTER else "Long"
+	var label := "Short" if power < target_power(spot, assisted, bank, arc) else "Long"
 	if made:
 		label = "Off the glass!" if banked else ("Swish!" if swish else "It’s in!")
 	elif rimmed:
 		label = "Rim out"
 	elif banked:
 		label = "Off the board"
+	elif not assisted and angle != target_angle(spot, bank):
+		label = "Wide left" if angle < target_angle(spot, bank) else "Wide right"
 	# Announce a miss after the last chance to drop in. A long carom can
 	# leave the picture on a fixed camera before it reaches the floor.
 	var event := score_time if made else below_rim

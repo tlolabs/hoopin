@@ -3,6 +3,14 @@ extends "res://ui/view.gd"
 var meter: Panel
 var fill: Panel
 var pointer: Panel
+var window: Panel
+var angle_text: Label
+var arc_text: Label
+var target_power := Shot.CENTER
+var correction := ""
+var adjust_buttons := {}
+var dragging := ""
+var drag_from := 0.0
 var key_text: Label
 var tip: Label
 var hold: Button
@@ -77,6 +85,66 @@ func build_heading(state: Dictionary, model: Game) -> void:
 		icon_button(self, Rect2(w * 0.5 + sep, ay, arrow, arrow), "next", "Next spot", "spot", 1)
 
 
+func adjuster(rect: Rect2, action: String) -> Label:
+	var aim := action == "aim"
+	var pane := box(shot_type, rect, shape(Color("#0c204ef5"), 13, BORDER, 2, 2))
+	var width := rect.size.x
+	var height := rect.size.y
+	var side := 43.0 if portrait else 47.0
+	var mid := width - side * 2
+	var title := "AIM" if aim else "ARC"
+	pane.mouse_filter = MOUSE_FILTER_STOP
+	pane.mouse_default_cursor_shape = CURSOR_HSIZE if aim else CURSOR_VSIZE
+	pane.tooltip_text = "Drag left or right to aim" if aim else "Drag up or down for arc"
+	pane.gui_input.connect(drag_setting.bind(action))
+	label(pane, Rect2(side, 2, mid, 20), title, 16, SKY, HEAD)
+	for direction in [-1, 1]:
+		var icon := ("prev" if direction < 0 else "next") if aim else ("minus" if direction < 0 else "plus")
+		var text := ("Aim left (A)" if direction < 0 else "Aim right (D)") if aim else ("Lower arc (S)" if direction < 0 else "Raise arc (W)")
+		var left := 3.0 if direction < 0 else width - side
+		var b := icon_button(pane, Rect2(left, 4, side - 3, height - 8), icon, text, action, direction, "flat")
+		adjust_buttons[action + str(direction)] = b
+	return label(pane, Rect2(side - 3, 18, mid + 6, height - 21), "", 26 if portrait else 28, WHITE, HEAD)
+
+
+func drag_setting(event: InputEvent, action: String) -> void:
+	# Godot captures the pointer on press. Dragging the number past the
+	# edge of this control cannot accidentally start a shot on the court.
+	if not event is InputEventMouse:
+		return
+	var coordinate: float = event.position.x if action == "aim" else -event.position.y
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		dragging = action if event.pressed and not event.canceled else ""
+		drag_from = coordinate
+	elif event is InputEventMouseMotion and dragging == action and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		var delta := int((coordinate - drag_from) / 10.0)
+		if delta:
+			drag_from += delta * 10.0
+			send(action, delta)
+
+
+func indicators(angle: int, arc: int, target: float, hint: String) -> void:
+	if assists:
+		return
+	angle_text.text = "0°" if angle == 0 else "%+d°" % angle
+	arc_text.text = "%d°" % arc
+	adjust_buttons["aim-1"].disabled = angle <= -Shot.MAX_AIM
+	adjust_buttons["aim1"].disabled = angle >= Shot.MAX_AIM
+	adjust_buttons["arc-1"].disabled = arc <= Shot.MIN_ARC
+	adjust_buttons["arc1"].disabled = arc >= Shot.MAX_ARC
+	for item: Button in adjust_buttons.values():
+		item.modulate.a = 0.38 if item.disabled else 1.0
+	target_power = target
+	correction = hint
+	window.position.x = 6.0 + (target_power - Shot.span(false)) * (meter.size.x - 12.0)
+	window.add_theme_stylebox_override("panel", sweet_style() if hint.is_empty() else shape(Color("#ff8a34"), 5, GOLD, 2))
+	status("idle", 0)
+
+
+func sweet_style() -> StyleBoxFlat:
+	return shape(Color("#36e995"), 5, Color("#8affc9"), 2)
+
+
 func build_controls() -> void:
 	var panel_w := minf(432.0, w - 22.0) if portrait else clampf(w * 0.316, 353, 452)
 	var panel_h := 133.0 if portrait else 186.0
@@ -92,9 +160,12 @@ func build_controls() -> void:
 	var area := mw - 12
 	fill = box(meter, Rect2(6, 6, 1, bar_h - 12), shape(Color("#ffb825"), 4))
 	var sweet := Rect2(6.0 + (Shot.CENTER - span) * area, 4, span * 2 * area, bar_h - 8)
-	box(meter, sweet, shape(Color("#36e995"), 5, Color("#8affc9"), 2))
-	for direction in [-1, 1]:
-		symbol(meter, Rect2(6 + (Shot.CENTER + direction * span * 0.76) * area - 7, bar_h * 0.5 - 7, 14, 14), "next" if direction < 0 else "prev", Color("#08535b"))
+	window = box(meter, sweet, sweet_style())
+	if assists:
+		for direction in [-1, 1]:
+			symbol(meter, Rect2(6 + (Shot.CENTER + direction * span * 0.76) * area - 7, bar_h * 0.5 - 7, 14, 14), "next" if direction < 0 else "prev", Color("#08535b"))
+	else:
+		box(window, Rect2(sweet.size.x * 0.5 - 1.5, 3, 3, sweet.size.y - 6), shape(Color("#08404c"), 1))
 	pointer = box(meter, Rect2(0, -5, 11, bar_h + 10), shape(WHITE, 5, INK, 2, 1))
 	meter.visible = not blind
 	var button_h := 59 if portrait else 75
@@ -107,20 +178,26 @@ func build_controls() -> void:
 	key_text = hold.get_child(0)
 	var tip_y := 12 if blind else bar_top + bar_h + 1
 	tip = label(panel, Rect2(margin, tip_y, mw, button_y - tip_y), "", 15 if portrait else 18, WHITE)
-	var width := 122.0 if portrait else panel_w
+	var width := (122.0 if assists else 148.0) if portrait else panel_w
 	var height := 101.0 if portrait else 54.0
+	var total := height if assists else height + (125.0 if portrait else 70.0)
 	var left := w - width - 14 if portrait else x
-	var top := h * 0.54 if portrait else y - height - 12
-	shot_type = group(self, Rect2(left, top, width, height))
+	var top := (h * 0.54 if assists else minf(h * 0.515, y - total - 10)) if portrait else y - total - 12
+	shot_type = group(self, Rect2(left, top, width, total))
 	for i in 2:
 		var r := Rect2(0, i * 52, width, 45) if portrait else Rect2(i * (width * 0.5 + 4), 0, width * 0.5 - 4, height)
 		var active := bank == (i == 1)
 		var toggled := button(shot_type, r, "BANK" if i else "DIRECT", "bank", i == 1, "selected" if active else "plain", 21 if portrait else 24)
-		toggled.tooltip_text = "Aim off the backboard" if i else "Aim for the rim"
+		toggled.tooltip_text = "Use the backboard (B)" if i else "Shoot at the rim (B)"
 		if active:
 			toggled.add_theme_color_override("font_color", MINT)
 			toggled.add_theme_stylebox_override("normal", shape(Color("#133768"), 12, MINT, 2, 2))
 			symbol(toggled, Rect2(9, r.size.y * 0.5 - 9, 18, 18), "check", MINT)
+	if not assists:
+		var row := Rect2(0, 105, width, 57) if portrait else Rect2(0, 65, width * 0.5 - 4, 59)
+		angle_text = adjuster(row, "aim")
+		row.position += Vector2(0, 64) if portrait else Vector2(width * 0.5 + 4, 0)
+		arc_text = adjuster(row, "arc")
 
 
 func status(state: String, value: float) -> void:
@@ -136,7 +213,7 @@ func status(state: String, value: float) -> void:
 		return
 	var idle := state == "idle"
 	var tap := state == "tap"
-	var ready := Shot.green(value, assists) and not blind and not idle
+	var ready := Shot.green(value, assists, target_power) and correction.is_empty() and not blind and not idle
 	var length := (meter.size.x - 12.0) * value
 	pointer.position.x = length + 0.5
 	fill.size.x = maxf(1, length)
@@ -151,10 +228,23 @@ func status(state: String, value: float) -> void:
 		if blind:
 			key_text.text = "TAP TO SHOOT" if tap else "RELEASE TO SHOOT"
 			tip.text = "Ice the Shooter  ·  Guides off"
+	if not assists and not blind:
+		var percent := roundi(value * 100)
+		var goal := roundi(target_power * 100)
+		if correction:
+			tip.text = "%s   ·   Target %d%%" % [correction, goal] if idle else "%s   ·   Power %d%%" % [correction, percent]
+			if not idle:
+				key_text.text = "TAP TO SHOOT" if tap else "RELEASE TO SHOOT"
+		elif idle:
+			tip.text = ("Target %d%%   ·   Hold or tap twice" if portrait else "Target %d%%   ·   Hold Space or tap") % goal
+		else:
+			tip.text = "Power %d%%   ·   Target %d%%" % [percent, goal]
+		tip.add_theme_color_override("font_color", GOLD if correction else (MINT if ready else WHITE))
 	hold.accessibility_name = key_text.text
 	if indicated != ready:
 		indicated = ready
-		tip.add_theme_color_override("font_color", MINT if ready else WHITE)
+		if assists:
+			tip.add_theme_color_override("font_color", MINT if ready else WHITE)
 		for key in hold_styles:
 			hold.add_theme_stylebox_override(key, ready_style if ready else hold_styles[key])
 

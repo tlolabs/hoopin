@@ -6,7 +6,7 @@ const Game := preload("res://game/match.gd")
 const C := Game.C
 const Book := Game.Book
 const FILE := "user://hoopin-v2.json"
-const DEFAULTS := {"sound": true, "theme": "classic", "overhead": false, "assist": true, "reduced": false}
+const DEFAULTS := {"sound": true, "theme": "classic", "overhead": false, "assist": false, "reduced": false}
 var storage: JavaScriptObject
 var path := FILE
 var previous := ""
@@ -228,6 +228,9 @@ static func restore(raw: Variant) -> Game:
 	for face in g.dice:
 		if not count(face, 6):
 			return null
+	# Retire the old unrolled pair without changing a roll already in progress.
+	if g.dice == [0, 0]:
+		g.dice = [0]
 	if g.dice.size() == 3 and (g.dice.has(0) or g.path.is_empty() or model.remaining() < 0):
 		return null
 	for made in g.shots:
@@ -274,7 +277,7 @@ static func restore(raw: Variant) -> Game:
 				return null
 	match g.phase:
 		"roll":
-			if g.path.size() or g.dice != [0, 0]:
+			if g.path.size() or g.dice != [0]:
 				return null
 		"move":
 			if g.path.is_empty() or g.path[-1] != p.cell or model.remaining() <= 0 or g.dice.has(0) or g.shots.size() or not model.legal_moves().size():

@@ -22,13 +22,14 @@ func _initialize() -> void:
 	first.path = "user://storage-test-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 	other.path = first.path
 	check(first.load_match() == null and other.load_match() == null, "fresh storage")
-	first.preferences.assist = false
+	check(not first.preferences.assist, "fresh Standard mode")
+	first.preferences.assist = true
 	first.preferences.theme = "sunset"
 	check(first.save(game) and not first.disabled, "write game")
 	check(other.changed() and not other.save(null), "prevent stale overwrite")
 	var model := other.load_match()
 	check(model != null and model.g == game.g and not other.changed(), "read native match")
-	check(other.preferences.theme == "sunset" and not other.preferences.assist, "restore preferences")
+	check(other.preferences.theme == "sunset" and other.preferences.assist, "restore Easy preference")
 	if model:
 		model.roll()
 		check(other.save(model) and first.changed(), "detect updated match")
@@ -42,6 +43,22 @@ func _initialize() -> void:
 	check(DirAccess.remove_absolute(first.path) == OK, "remove test file")
 
 	var old := game.g.duplicate(true)
+	old.dice = [0, 0]
+	old.players[0].look.hair = "ponytail"
+	old.players[1].look.hair = "fade"
+	var migrated := Store.restore(old)
+	check(migrated != null and migrated.g.dice == [0] and migrated.die_count() == 1, "convert unrolled pair")
+	check(migrated.current().look.hair == "swoop" and migrated.g.players[1].look.hair == "puffs", "mixed hairstyles move to matching slots")
+	old.phase = "shoot"
+	old.players[0].cell = Game.C.SHOTS[2]
+	migrated = Store.restore(old)
+	check(migrated != null and migrated.move_instead() and migrated.roll() and migrated.g.dice.size() == 1, "old shooting turn may roll one die")
+	old.phase = "move"
+	old.dice = [4, 5]
+	old.path = [old.players[0].cell]
+	migrated = Store.restore(old)
+	check(migrated != null and migrated.g.dice == [4, 5] and migrated.remaining() == 9, "keep legacy movement in progress")
+	old = game.g.duplicate(true)
 	old.erase("teamCount")
 	for p in old.players:
 		p.erase("look")

@@ -201,13 +201,13 @@ func tools(parent: Node, r: Rect2) -> void:
 
 
 func make_action(parent: Node, r: Rect2) -> void:
-	var title := "ROLL DICE"
+	var title := "ROLL 1 DIE"
 	var style := "primary"
 	if rolling:
 		title = "ROLLING…"
 	elif g.phase == "roll":
-		if game.die_count() != 2:
-			title = "ROLL 1 DIE" if game.die_count() == 1 else "ROLL 3 DICE"
+		if game.die_count() > 1:
+			title = "ROLL %d DICE" % game.die_count()
 	elif g.phase == "move":
 		if game.can_shoot():
 			title = "SHOOT NOW"
@@ -257,10 +257,12 @@ func hint() -> String:
 			info.append("Roll doubles to move")
 		elif p.turnover:
 			info.append("Turnover · " + g.players[game.opponent()].name + " moves")
-		elif p.bonus:
-			info.append("%+d moves this roll" % p.bonus)
 		elif p.lowest:
 			info.append("Lowest die counts")
+		elif p.sprained:
+			info.append("Sprained Ankle · %+d this roll" % game.roll_modifier())
+		elif p.bonus:
+			info.append("%+d moves this roll" % p.bonus)
 		if Game.unlocked(p):
 			info.append("Finish unlocked!")
 		elif p.glass:

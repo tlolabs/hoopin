@@ -45,6 +45,12 @@ func change(key: String, value: Variant) -> void:
 				draft.members[i].team = 1 + i % draft.teams if draft.teams else 0
 		"selected": draft.selected = value
 		"team": entry.team = value
+		"gender":
+			entry.look.gender = value
+			entry.look.hair = Game.hairstyle(value, entry.look.hair)
+		"hair":
+			if value in Book.HAIRSTYLES[entry.look.gender]:
+				entry.look.hair = value
 		"random":
 			var others := draft.members.slice(0, draft.count) as Array
 			others.remove_at(selected)
@@ -155,7 +161,8 @@ func stage(r: Rect2) -> void:
 	picture(self, Rect2(center - Vector2.ONE * dim * 0.715, Vector2.ONE * dim * 1.43), GLOW)
 	var platform := dim * 0.94
 	picture(self, Rect2(center.x - platform * 0.5, podium_y - platform * 0.106, platform, platform * 0.27344), STAGE)
-	var side := dim * 0.918
+	# Leave room above the high bun through the full idle animation.
+	var side := dim * 0.875
 	preview = picture(self, Rect2(center.x - side * 0.535, podium_y - side * 0.943, side, side), Art.player(entry.look, selected + 1))
 	top = preview.position.y
 	for i in 7:
@@ -273,7 +280,7 @@ func make_name(parent: Node, r: Rect2) -> void:
 func options(parent: Node, r: Rect2, field: String) -> void:
 	var titles := {"team": "TEAM", "skin": "SKIN TONE", "hair": "HAIRSTYLE", "hairColor": "HAIR COLOR",
 		"uniform": "UNIFORM", "shoes": "SHOES", "shoeColor": "SHOE COLOR"}
-	var data := {"team": range(1, draft.teams + 1), "skin": Book.SKINS, "hair": Book.HAIRSTYLES,
+	var data := {"team": range(1, draft.teams + 1), "skin": Book.SKINS, "hair": Book.HAIRSTYLES[entry.look.gender],
 		"hairColor": Book.HAIR_COLORS, "uniform": Book.COLORS, "shoes": Book.SHOES, "shoeColor": Book.COLORS}
 	var entries: Array = data[field]
 	var width := 96.0 if portrait else minf(154, r.size.x * 0.25)
@@ -295,6 +302,8 @@ func options(parent: Node, r: Rect2, field: String) -> void:
 			var bh := r.size.y - 7
 			var b := selection(parent, Rect2(x - sw * 0.5, center - bh * 0.5, sw, bh), "", field, value, active)
 			if field == "hair":
+				b.accessibility_name = value.capitalize()
+				b.tooltip_text = b.accessibility_name
 				var hair_look: Dictionary = entry.look.duplicate()
 				hair_look.hair = value
 				picture(b, Rect2(3, 3, sw - 6, bh - 6), Art.face(hair_look, selected + 1))
@@ -334,9 +343,10 @@ func footer(r: Rect2) -> void:
 	var width := minf(214, r.size.x * (0.36 if portrait else 0.34))
 	var cancel := (49.0 if portrait else 102.0) if draft.editing else 0.0
 	var b := selection(self, Rect2(r.position.x, r.position.y, width, r.size.y - 5), "", "assist", 0, draft.assist)
-	b.accessibility_name = "Shot assist " + ("on" if draft.assist else "off")
+	b.accessibility_name = "Easy mode " + ("on" if draft.assist else "off")
+	b.tooltip_text = "Easy · Automatic aim and a wide release window" if draft.assist else "Standard · Set your own aim and arc"
 	var px := 17 if portrait else 21
-	label(b, Rect2(6, 0, width - 58, r.size.y - 5), "SHOT ASSIST", px, GOLD if draft.assist else MUTED, HEAD)
+	label(b, Rect2(6, 0, width - 58, r.size.y - 5), "EASY MODE", px, GOLD if draft.assist else MUTED, HEAD)
 	var track := box(b, Rect2(width - 49, (r.size.y - 28) * 0.5, 40, 23), shape(GOLD if draft.assist else BORDER, 12))
 	box(track, Rect2(20 if draft.assist else 3, 3, 17, 17), shape(INK if draft.assist else WHITE, 9))
 	if draft.editing:

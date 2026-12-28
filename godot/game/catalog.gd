@@ -10,7 +10,7 @@ const RED := {
 	"lowest": {"name":"Three-Second Violation","description":"Roll three dice next time. Move only the number on the lowest die."},
 	"teleport": {"name":"Backcourt Violation","description":"Teleport to a random open space in the three rows nearest Start. Already there? Go straight to Start."},
 	"waved": {"name":"Basket Waved Off","description":"Lose one made three. If you have none, your next made three won’t count."},
-	"turnover": {"name":"Turnover","description":"An opponent gets your next roll as a bonus move. They still get their regular turn."},
+	"turnover": {"name":"Turnover","description":"Roll two dice next turn. An opponent gets the total as a bonus move and keeps their regular turn."},
 	"foul": {"name":"Foul Trouble","description":"Roll doubles to get back in and move the full total. After three misses, play resumes on your next turn."},
 	"press": {"name":"Full-Court Press","description":"For two turns, each step must move one row toward Start. Your turn stops at the baseline."},
 	"technical": {"name":"Technical Foul","description":"Lose your completed orange goal. If unfinished, your next orange landing won’t count. You still play the challenge."},
@@ -20,7 +20,7 @@ const RED := {
 	"loose": {"name":"Loose Ball!","description":"On your next movement turn, each step you choose sends you in a random legal direction."},
 	"glass": {"name":"Off the Glass!","description":"Make a three off the backboard on a regular shooting turn to qualify. It counts toward your shooting goal."},
 	"sprints": {"name":"Sideline Sprints","description":"End a turn on each sideline, in either order. Crossing a sideline doesn’t count. Play each card as usual."},
-	"ankle": {"name":"Sprained Ankle","description":"Use one die for all remaining normal rolls. Special dice penalties still apply."},
+	"ankle": {"name":"Sprained Ankle","description":"Lose 1 step on each normal roll for the rest of the game. You can always move at least 1 step."},
 	"ejected": {"name":"Ejected!","description":"Return to Start and lose all made threes and color credits. You’re back in on your next turn."},
 	"overtime": {"name":"Double Overtime","description":"Double a random goal. Keep your progress. Each color and your shooting target can double only once."},
 }
@@ -140,14 +140,10 @@ const COLOR_NAMES := [
 	"Midnight",
 ]
 
-const HAIRSTYLES := [
-	"curls",
-	"fade",
-	"swoop",
-	"braids",
-	"puffs",
-	"ponytail",
-]
+const HAIRSTYLES := {
+	"boy": ["curls", "fade", "swoop", "flat_top", "mohawk", "twists"],
+	"girl": ["braids", "puffs", "ponytail", "bob", "high_bun", "waves"],
+}
 
 const SHOES := [
 	"court",
@@ -163,8 +159,8 @@ const PRESETS := [
 	{"gender":"boy","skin":2,"hair":"swoop","hairColor":2,"uniform":3,"shoes":"retro","shoeColor":6},
 	{"gender":"girl","skin":4,"hair":"braids","hairColor":0,"uniform":4,"shoes":"high","shoeColor":7},
 	{"gender":"boy","skin":1,"hair":"fade","hairColor":3,"uniform":5,"shoes":"speed","shoeColor":0},
-	{"gender":"boy","skin":5,"hair":"braids","hairColor":1,"uniform":6,"shoes":"retro","shoeColor":4},
-	{"gender":"girl","skin":2,"hair":"curls","hairColor":4,"uniform":7,"shoes":"court","shoeColor":3},
-	{"gender":"girl","skin":0,"hair":"swoop","hairColor":2,"uniform":0,"shoes":"speed","shoeColor":1},
-	{"gender":"boy","skin":4,"hair":"ponytail","hairColor":0,"uniform":1,"shoes":"high","shoeColor":5},
+	{"gender":"boy","skin":5,"hair":"twists","hairColor":1,"uniform":6,"shoes":"retro","shoeColor":4},
+	{"gender":"girl","skin":2,"hair":"high_bun","hairColor":4,"uniform":7,"shoes":"court","shoeColor":3},
+	{"gender":"girl","skin":0,"hair":"waves","hairColor":2,"uniform":0,"shoes":"speed","shoeColor":1},
+	{"gender":"boy","skin":4,"hair":"flat_top","hairColor":0,"uniform":1,"shoes":"high","shoeColor":5},
 ]

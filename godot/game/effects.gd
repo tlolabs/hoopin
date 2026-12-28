@@ -15,13 +15,24 @@ var board: Array
 var rng := RandomNumberGenerator.new()
 
 
+static func hairstyle(gender: String, style: Variant) -> String:
+	# Match slots across the two palettes, including legacy mixed selections.
+	var choices: Array = Book.HAIRSTYLES[gender]
+	for styles in Book.HAIRSTYLES.values():
+		var slot: int = styles.find(style)
+		if slot >= 0:
+			return choices[slot]
+	return choices[0]
+
+
 static func look_for(raw: Variant, index: int) -> Dictionary:
 	var look: Dictionary = Book.PRESETS[index].duplicate()
 	if raw is Dictionary:
-		var styles := {"hair": Book.HAIRSTYLES, "shoes": Book.SHOES, "gender": ["boy", "girl"]}
+		var styles := {"shoes": Book.SHOES, "gender": Book.HAIRSTYLES.keys()}
 		for field in styles:
 			if raw.get(field) in styles[field]:
 				look[field] = raw[field]
+		look.hair = hairstyle(look.gender, raw.get("hair", look.hair))
 		var palettes := {"skin": Book.SKINS, "hairColor": Book.HAIR_COLORS, "uniform": Book.COLORS, "shoeColor": Book.COLORS}
 		for field in palettes:
 			if raw.get(field) is int and raw[field] >= 0 and raw[field] < palettes[field].size():
@@ -36,12 +47,15 @@ static func random_look(others: Array) -> Dictionary:
 	if colors.is_empty():
 		colors = range(Book.COLORS.size())
 	var uniform: int = colors.pick_random()
-	var styles := Book.HAIRSTYLES.duplicate()
+	var gender: String = Book.HAIRSTYLES.keys().pick_random()
+	var styles: Array = Book.HAIRSTYLES[gender].duplicate()
 	for other in others:
 		if other.look.uniform == uniform:
 			styles.erase(other.look.hair)
+	if styles.is_empty():
+		styles = Book.HAIRSTYLES[gender]
 	return {
-		"gender": ["boy", "girl"].pick_random(), "skin": randi() % Book.SKINS.size(),
+		"gender": gender, "skin": randi() % Book.SKINS.size(),
 		"hair": styles.pick_random(), "hairColor": randi() % Book.HAIR_COLORS.size(),
 		"uniform": uniform, "shoes": Book.SHOES.pick_random(), "shoeColor": randi() % Book.COLORS.size(),
 	}
@@ -229,7 +243,7 @@ func apply_red(id: String) -> String:
 			return "Your next made three won’t count."
 		"turnover":
 			p.turnover = true
-			return "Another player gets your next roll."
+			return "Roll two dice for an opponent next turn."
 		"foul":
 			p.foul = 3
 			return "Roll doubles to get off the bench."
@@ -259,7 +273,7 @@ func apply_red(id: String) -> String:
 			return "Stop on both sidelines to qualify."
 		"ankle":
 			p.sprained = true
-			return "One die for each normal roll."
+			return "Lose 1 step on normal rolls, down to a minimum of 1."
 		"ejected":
 			relocate(g.active, C.START)
 			set_color(p, "red", 0)

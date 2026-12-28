@@ -1,6 +1,7 @@
-import { SKINS, HAIR_COLORS, COLORS, HAIRSTYLES, SHOES } from '../../v1/src/looks.js'
+import { SKINS, HAIR_COLORS, COLORS, HAIRSTYLES as originalHair, SHOES } from '../../v1/src/looks.js'
 
 const INK = '#100f25'
+const HAIRSTYLES = [...originalHair, 'flat_top', 'mohawk', 'twists', 'bob', 'high_bun', 'waves']
 
 function paint(ctx, fill, width = 0, stroke = INK) {
   if (fill) {
@@ -162,7 +163,21 @@ const curls = [
 ]
 
 function backHair(ctx, style, hair, color) {
-  if (style === 'ponytail') {
+  if (style === 'bob') {
+    path(ctx, [[-33, 49], [-33, 21, -30, 3, -3, 4], [23, 3, 32, 15, 32, 50],
+      [22, 57, -18, 57, -33, 49]], hair.deep, 2.3)
+  } else if (style === 'waves') {
+    for (const side of [-1, 1]) {
+      ctx.save()
+      ctx.scale(side, 1)
+      path(ctx, [[11, 12], [38, 6, 27, 26, 37, 33], [44, 39, 32, 51, 42, 54],
+        [38, 57, 34, 56], [35, 63, 27, 66], [30, 57, 23, 58], [19, 61, 14, 59]],
+      lit(ctx, 35, 34, 23, hair.shine, hair.base, hair.shadow, hair.deep), 2.2)
+      path(ctx, [[30, 27], [45, 45, 24, 40, 35, 53]], null, 2.2, hair.shadow)
+      path(ctx, [[31, 33], [37, 39, 31, 43]], null, 1.4, hair.shine)
+      ctx.restore()
+    }
+  } else if (style === 'ponytail') {
     path(ctx, [[-16, 15], [-26, -2, -42, 2, -43, 25], [-44, 33, -48, 35],
       [-41, 38, -36, 32], [-36, 36, -39, 39], [-18, 35, -29, 19, -16, 15]],
     lit(ctx, -34, 12, 22, hair.shine, hair.base, hair.shadow, hair.deep), 2.3)
@@ -203,6 +218,47 @@ function frontHair(ctx, style, hair, color) {
     streak([[-23, 18], [-15, 3, -4, 19, 15, 12]])
     streak([[-20, 21], [-15, 15, -11, 18, -6, 17]])
     path(ctx, [[-3, 16], [12, 21, 23, 13]], null, 1.4, hair.shadow)
+  } else if (style === 'flat_top') {
+    const block = ctx.createLinearGradient(-6, 0, -3, 25)
+    const bands = [hair.shine, hair.base, hair.base, hair.deep]
+    bands.forEach((c, i) => block.addColorStop(i / 3, c))
+    path(ctx, [[-26, 29], [-28, 4], [-28, 0, -23, 0], [20, -1], [26, -1, 26, 4],
+      [25, 25]], block, 2.4)
+    path(ctx, [[-25, 21], [-20, 14, -8, 14], [17, 13], [25, 18], [25, 26], [-24, 29]], hair.shadow)
+    streak([[-22, 6], [-22, 4, -19, 4], [10, 3]])
+    streak([[-23, 20], [-19, 17, -14, 17]])
+    for (let i = 0; i < 7; i++) oval(ctx, 3 * i - 21, i % 2 + 9, 0.75, 0.8, hair.shine)
+  } else if (style === 'mohawk') {
+    path(ctx, [[-27, 29], [-27, 7, -11, 6, 3, 7], [20, 6, 25, 12, 26, 24]], hair.shadow, 2.2)
+    path(ctx, [[-13, 24], [-18, 16, -15, 10, -9, 4], [-8, 8, -6, 8],
+      [-2, 0, 7, -2], [6, 2, 7, 5], [12, 2, 17, 2], [14, 7, 15, 11],
+      [20, 9], [17, 18, 12, 24]], cap, 2.2)
+    streak([[-6, 16], [-4, 9, 2, 5]])
+    streak([[2, 16], [5, 11, 10, 9]])
+    path(ctx, [[-23, 20], [-20, 17, -17, 17]], null, 1.8, hair.shine)
+  } else if (style === 'twists') {
+    oval(ctx, 0, 19, 27, 14, hair.deep, 2.2)
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 5.8, y = 4 + Math.abs(i) * 1.35 + (i % 2) * 1.4
+      const strand = [[x * 0.84, y + 1], [x + 6, y - 4, x + 1, y + 5, x * 1.16, y + 10]]
+      path(ctx, strand, null, 9.5, INK)
+      path(ctx, strand, null, 6.8, lit(ctx, x, y + 2, 12, hair.shine, hair.base, hair.deep))
+      path(ctx, [[x + 1, y + 5], [x + 4, y + 6]], null, 1.15, hair.shadow)
+      if (i === -3 || i === 2) path(ctx, [[x * 1.1 - 2, y + 7], [x * 1.1 + 2, y + 8]], null, 2.1, color)
+    }
+  } else if (style === 'bob') {
+    path(ctx, [[-32, 48], [-35, 19, -29, 3, -6, 3], [26, 0, 34, 16, 31, 49],
+      [28, 51, 24, 51], [28, 34, 22, 19], [10, 20], [9, 14], [7, 20],
+      [-23, 23], [-27, 37, -23, 52], [-29, 51]], cap, 2.2)
+    streak([[-28, 36], [-31, 14, -15, 10]])
+    streak([[-17, 16], [-13, 10, -6, 9]])
+    streak([[17, 11], [23, 15, 24, 20]])
+  } else if (style === 'waves') {
+    path(ctx, [[-26, 36], [-40, 13, -18, -1, 2, 5], [26, -2, 35, 21, 26, 33],
+      [25, 18, 8, 19, 4, 10], [-1, 24, -25, 15, -26, 36]], cap, 2.3)
+    streak([[-28, 20], [-23, 8, -9, 12, -5, 8]])
+    streak([[-19, 16], [-10, 15, -5, 15, 0, 10]])
+    streak([[10, 9], [19, 10, 23, 17]])
   } else if (style === 'braids') {
     oval(ctx, 0, 19, 27, 15, hair.deep, 2.3)
     for (let i = -3; i <= 3; i++) {
@@ -226,6 +282,12 @@ function frontHair(ctx, style, hair, color) {
     streak([[-20, 20], [-6, 20, 0, 10]])
     streak([[6, 10], [11, 17, 20, 16]])
     path(ctx, [[-24, 21], [-9, 22, 1, 14, 3, 9], [6, 17, 19, 20, 24, 18]], null, 1.3, hair.shadow)
+    if (style === 'high_bun') {
+      oval(ctx, -5, 3, 12, 7.6, lit(ctx, -10, 0, 17, hair.shine, hair.base, hair.deep), 2)
+      streak([[-13, 3], [-10, -1, -3, 0]])
+      path(ctx, [[-14, 9], [-8, 6, 4, 8]], null, 4.2, INK)
+      path(ctx, [[-14, 9], [-8, 6, 4, 8]], null, 2.4, color)
+    }
   }
 }
 
@@ -299,7 +361,7 @@ export function playerLayers(layer) {
   }
   for (const [i,hair] of HAIR_COLORS.entries()) {
     for(const style of HAIRSTYLES) {
-      if(['ponytail','braids'].includes(style)) layer('back/'+style+'/'+i,c=>backHair(c,style,hair,'#ffd629'))
+      if(['ponytail','braids','bob','waves'].includes(style)) layer('back/'+style+'/'+i,c=>backHair(c,style,hair,'#ffd629'))
       layer('hair/'+style+'/'+i,c=>frontHair(c,style,hair,'#ffd629'))
     }
   }

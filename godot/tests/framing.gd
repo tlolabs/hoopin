@@ -77,28 +77,44 @@ func run() -> void:
 				var where := camera.unproject_position(flag.global_position)
 				check(rail.room.has_point(where), "start/finish banner")
 		rail.queue_free()
-		var hud := Main.ShotHud.new()
-		root.add_child(hud)
-		hud.layout(screen, Main.Store.DEFAULTS)
-		hud.build({"practice": true, "player": game.current(), "spot": 2, "number": 10, "bank": false,
-			"assist": true, "blind": false, "attempts": 30, "makes": 15, "streak": 2}, game)
-		await process_frame
-		verify_buttons(hud)
-		for spot in Shot.SPOTS.size():
-			for bank in [false, true]:
-				court.open(camera, spot, game.g.players[spot].look, spot + 1, "classic", true, bank, false)
-				court.frame(screen)
-				var held := camera.unproject_position(court.ball.global_position)
-				check(not hud.panel.get_global_rect().has_point(held), "meter covered the ball")
-				check(not hud.shot_type.get_global_rect().has_point(held), "toggle covered the ball")
-				for reduced in [false, true]:
-					court.reduced = reduced
-					for power in [0.0, 0.25, 0.38, 0.60, 0.82, 0.92, 1.0]:
-						track(spot, bank, power)
-		hud.queue_free()
+		await shooting(true)
+		await shooting(false)
 	await process_frame
 	print("%d aspect ratios, %d inverse tile picks, %d camera samples, %d floor checks, %d controls. Failures %d" % [SCREENS.size(), picks, samples, floor_checks, controls, failures])
 	quit(1 if failures else 0)
+
+
+func shooting(easy: bool) -> void:
+	var hud := Main.ShotHud.new()
+	root.add_child(hud)
+	hud.layout(screen, Main.Store.DEFAULTS)
+	hud.build({"practice": true, "player": game.current(), "spot": 2, "number": 10, "bank": false,
+		"assist": easy, "blind": false, "attempts": 30, "makes": 15, "streak": 2}, game)
+	await process_frame
+	verify_buttons(hud)
+	for spot in Shot.SPOTS.size():
+		for bank in [false, true]:
+			var aim := Shot.target_angle(spot, bank)
+			var angles := [[0, Shot.DEFAULT_ARC]] if easy else [[aim, Shot.DEFAULT_ARC],
+				[-Shot.MAX_AIM, Shot.MIN_ARC], [Shot.MAX_AIM, Shot.MAX_ARC], [aim, Shot.MAX_ARC]]
+			for line in angles:
+				court.open(camera, spot, game.g.players[spot].look, spot + 1, "classic", easy, bank, false, line[0], line[1])
+				court.frame(screen)
+				hud.indicators(line[0], line[1], court.target_power, court.hint)
+				var held := camera.unproject_position(court.ball.global_position)
+				check(not hud.panel.get_global_rect().has_point(held), "meter covered the ball")
+				check(not hud.shot_type.get_global_rect().has_point(held), "toggle covered the ball")
+				if not easy:
+					for index in court.DOTS:
+						var dot := Shot.sample(court.preview, court.preview.event_time * (index + 0.52) / court.DOTS)
+						var pixel := camera.unproject_position(dot) / screen
+						check(pixel.y >= 0.145 and pixel.x > 0.0 and pixel.x < 1.0, "guide behind heading or off screen")
+				var powers := [0.0, 0.25, 0.38, 0.60, 0.82, 0.92, 1.0] if easy else [0.0, court.target_power, 1.0]
+				for reduced in [false, true]:
+					court.reduced = reduced
+					for power in powers:
+						track(spot, bank, power)
+	hud.queue_free()
 
 
 func track(spot: int, bank: bool, power: float) -> void:
@@ -115,7 +131,7 @@ func track(spot: int, bank: bool, power: float) -> void:
 		samples += 1
 		var in_view := not camera.is_position_behind(point) and Rect2(0.01, 0.02, 0.98, 0.96).has_point(pos)
 		if not in_view:
-			check(false, "lost ball %d, bank %s, reduced %s, power %.2f" % [spot, bank, court.reduced, power])
+			check(false, "lost ball %d bank %s reduced %s power %.2f aim %d arc %d" % [spot, bank, court.reduced, power, court.angle, court.arc])
 		if shot.made:
 			var goal := camera.unproject_position(Shot.RIM) / screen
 			check(Rect2(0.08, 0.12, 0.84, 0.8).has_point(goal), "lost basket %d" % spot)
@@ -136,7 +152,13 @@ func verify_floor() -> void:
 			var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(pixel), camera.project_ray_normal(pixel))
 			if hit != null and Rect2(-9, -3.4, 18, 20).grow(-0.001).has_point(Vector2(hit.x, hit.z)):
 				floor_checks += 1
-				check(Geometry2D.is_point_in_polygon(Vector2(hit.x, hit.z), polygon), "gap in hardwood")
+				# The clipped rectangle stays convex and keeps its winding.
+				# Test its half-planes to avoid ray-casting through a vertex.
+				var inside := polygon.size() >= 3
+				for i in polygon.size():
+					var edge := polygon[i] - polygon[i - 1]
+					inside = inside and edge.cross(Vector2(hit.x, hit.z) - polygon[i - 1]) >= 0.0
+				check(inside, "gap in hardwood")
 
 
 func verify_buttons(view: Control) -> void:

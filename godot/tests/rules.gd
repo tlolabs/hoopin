@@ -39,12 +39,58 @@ func pick(items: Array) -> Variant:
 
 func _initialize() -> void:
 	bot.seed = 94073
+	movement()
+	appearances()
 	edge_cases()
 	for count in range(2, 11):
 		for teams in range((count >> 1) + 1):
 			play(start(count, teams, bot.randi()))
 	print("%d complete games, %d turns, %d state restorations, %d checks. Failures %d" % [matches, turns, saves, checks, failures])
 	quit(1 if failures else 0)
+
+
+func movement() -> void:
+	var game := start()
+	check(game.g.dice == [0] and game.die_count() == 1, "one unrolled die")
+	game.current().powers.reroll = 1
+	game.current().bonus = 3
+	check(game.roll() and game.g.dice.size() == 1 and game.remaining() == game.g.dice[0] + 3, "bonus adds steps")
+	check(game.activate("reroll") and game.g.dice.size() == 1 and game.remaining() == game.g.dice[0] + 3, "reroll keeps one die and bonus")
+	game.current().heat = 1
+	check(game.spend_heat("moves") and game.remaining() == game.g.dice[0] + 5, "Heat extends a single roll")
+	game = start()
+	game.current().sprained = true
+	game.current().powers.change = 1
+	check(game.roll() and game.g.modifier == -1, "sprain deducts a step")
+	check(game.activate("change", {"index": 0, "face": 1}) and game.remaining() == 1, "sprain never eliminates movement")
+	game = start()
+	game.current().sprained = true
+	game.current().bonus = 2
+	game.current().powers.change = 1
+	check(game.roll() and game.activate("change", {"index": 0, "face": 6}) and game.remaining() == 7, "bonus combines with sprain")
+	for flag in ["lowest", "turnover", "foul"]:
+		game = start()
+		game.current().sprained = true
+		game.current()[flag] = 3 if flag == "foul" else true
+		var count := 3 if flag == "lowest" else 2
+		check(game.die_count() == count and game.roll() and game.g.dice.size() == count, "special dice for " + flag)
+		check(game.g.modifier == 0, "special roll ignores sprain")
+		match flag:
+			"lowest": check(game.remaining() == game.g.dice.min() and not game.current().lowest, "lowest only")
+			"turnover": check(game.g.active == 1 and game.g.loanFrom == 0, "opponent moves")
+			"foul": check(game.g.doubles == (game.g.dice[0] == game.g.dice[1]), "doubles rule")
+
+
+func appearances() -> void:
+	for preset in Book.PRESETS:
+		check(preset.hair in Book.HAIRSTYLES[preset.gender], "valid preset")
+	for i in 24:
+		var lineup := []
+		for player in 10:
+			var look := Game.random_look(lineup)
+			check(look.hair in Book.HAIRSTYLES[look.gender], "random hair matches gender")
+			check(Game.look_for(look, player) == look, "random look survives save")
+			lineup.append({"look": look})
 
 
 func edge_cases() -> void:
@@ -140,7 +186,11 @@ func play(game: Game) -> void:
 				check(restored.challenge.prompt == game.challenge.prompt, label + " draw changed on reload")
 		match g.phase:
 			"roll":
+				var p := game.current()
+				var expected := 2 if p.foul or p.turnover else (3 if p.lowest else 1)
+				check(g.dice == [0] and game.die_count() == expected, label + " unrolled die count")
 				check(game.roll(), label + " roll")
+				check(g.dice.size() == expected, label + " actual die count")
 			"move":
 				if game.can_shoot():
 					check(game.stop_to_shoot(), label + " stop at 3PT")

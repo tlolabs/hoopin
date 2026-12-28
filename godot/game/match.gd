@@ -16,7 +16,7 @@ func start(lineup: Array, teams: int = 0) -> bool:
 		players.append(player_entry(i, lineup[i]))
 	g = {
 		"version": SAVE_VERSION, "players": players, "teamCount": teams, "spent": [], "goldenCard": null,
-		"active": 0, "round": 1, "phase": "roll", "dice": [0, 0], "path": [], "shots": [], "penalty": null,
+		"active": 0, "round": 1, "phase": "roll", "dice": [0], "path": [], "shots": [], "penalty": null,
 		"modifier": 0, "challenge": null, "followUps": [], "passTo": null, "resumeAfter": null, "loanFrom": null,
 		"aged": false, "reason": "", "rerolled": false, "changed": false, "rebound": false, "doubles": false,
 		"golden": [],
@@ -76,7 +76,12 @@ func die_count() -> int:
 	var p := current()
 	if p.foul or p.turnover:
 		return 2
-	return 3 if p.lowest else (1 if p.sprained else 2)
+	return 3 if p.lowest else 1
+
+
+func roll_modifier() -> int:
+	var p := current()
+	return p.bonus - (1 if p.sprained and die_count() == 1 else 0)
 
 
 func dice_total() -> int:
@@ -104,6 +109,7 @@ func roll() -> bool:
 		return false
 	var p := current()
 	g.dice = roll_dice(die_count())
+	var modifier := roll_modifier()
 	if p.foul:
 		p.foul -= 1
 		if g.dice[0] != g.dice[1]:
@@ -123,7 +129,7 @@ func roll() -> bool:
 		g.active = other
 	else:
 		p.lowest = false
-	g.modifier = p.bonus
+	g.modifier = modifier
 	p.bonus = 0
 	begin_move()
 	return true
@@ -178,7 +184,7 @@ func stop_to_shoot() -> bool:
 
 
 func can_move_instead() -> bool:
-	return g.phase == "shoot" and not g.challenge and not g.shots.size() and not g.path.size() and current().cell in C.SHOTS and g.dice == [0, 0]
+	return g.phase == "shoot" and not g.challenge and not g.shots.size() and not g.path.size() and current().cell in C.SHOTS and g.dice == [0]
 
 
 func move_instead() -> bool:
@@ -485,7 +491,7 @@ func next_turn(block := false) -> bool:
 	var p := current()
 	g.phase = "shoot" if p.cell in C.SHOTS and needs_shots(p) else "roll"
 	g.merge({
-		"path": [], "dice": [0, 0], "shots": [], "modifier": 0, "aged": false, "reason": "",
+		"path": [], "dice": [0], "shots": [], "modifier": 0, "aged": false, "reason": "",
 		"changed": false, "rerolled": false, "doubles": false, "rebound": false,
 	}, true)
 	return true

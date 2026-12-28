@@ -33,6 +33,18 @@ func mouse(point: Vector2, down: bool, cancel := false) -> void:
 	root.push_input(e, true)
 
 
+func drag(control_view: Control, delta: Vector2) -> void:
+	var start := control_view.get_global_rect().get_center()
+	mouse(start, true)
+	var motion := InputEventMouseMotion.new()
+	motion.relative = delta * app.view.scale.x
+	motion.position = start + motion.relative
+	motion.global_position = motion.position
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(motion, true)
+	mouse(motion.position, false)
+
+
 func key(code: Key, down: bool, repeated := false) -> void:
 	var e := InputEventKey.new()
 	e.keycode = code
@@ -116,7 +128,7 @@ func run() -> void:
 	app.store.preferences.sound = false
 	root.add_child(app)
 	await process_frame
-	check(app.view is Main.Locker and app.draft.count == 2 and app.draft.assist, "assisted two-player setup")
+	check(app.view is Main.Locker and app.draft.count == 2 and not app.draft.assist, "Standard two-player setup")
 	check(app.arena.crowd_count > 500 and app.board.tiles.size() == 143, "3D crowd and tile count")
 	await click("count", 1)
 	await click("count", 1)
@@ -127,7 +139,7 @@ func run() -> void:
 	await click("team", 1)
 	check(control("start").disabled, "one-member teams prevented")
 	await click("team", 2)
-	await click("gender", "girl")
+	await hairstyles()
 	await click("skin", 2)
 	var name_field: LineEdit = app.view.name_input
 	name_field.text = "  Jules  "
@@ -146,6 +158,10 @@ func run() -> void:
 	check(app.practice and app.shot.player.name == "  Jules  " and app.shot.number == 4, "selected shooter")
 	check(app.shot.player.look.gender == "girl" and app.shot.player.look.skin == 2, "player appearance")
 	if app.practice:
+		await standard()
+		await click("assist")
+		check(app.draft.assist, "switch to Easy")
+		await click("practice")
 		await practice()
 	await click("start")
 	check(app.board.visible and app.model.g.players[3].name == "Jules", "team started with edited player")
@@ -153,6 +169,7 @@ func run() -> void:
 		await play_board()
 	await play_shots()
 	await play_cards()
+	await standard_match()
 	await finish_match()
 	check(app.store.previous.length() > 500, "wrote a match")
 	app.store.conflicted = true
@@ -167,8 +184,96 @@ func run() -> void:
 	quit(1 if failures else 0)
 
 
+func hairstyles() -> void:
+	var choices := {"boy": ["curls", "fade", "swoop", "flat_top", "mohawk", "twists"],
+		"girl": ["braids", "puffs", "ponytail", "bob", "high_bun", "waves"]}
+	for gender in choices:
+		await click("gender", gender)
+		var shown := []
+		for b: Button in app.view.find_children("*", "Button", true, false):
+			if b.get_meta("action", "") == "hair":
+				shown.append(b.get_meta("value"))
+		check(shown == choices[gender], "six hairstyles for " + gender)
+		for style in shown:
+			await click("hair", style)
+			var look: Dictionary = app.draft.members[3].look
+			check(look.gender == gender and look.hair == style, "chosen " + style)
+			for color in Game.Book.HAIR_COLORS.size():
+				check(Main.View.Art.layers.has("hair/%s/%d" % [style, color]), "art for " + style)
+				if style in ["bob", "waves", "braids", "ponytail"]:
+					check(Main.View.Art.layers.has("back/%s/%d" % [style, color]), "rear layer for " + style)
+			var avatar := Main.ShootingCourt.Shooter.new()
+			avatar.make(look.duplicate(), 4)
+			var point := avatar.pose(0.0, 1.0, 0.0, false)
+			check(point.is_equal_approx(avatar.OFFSET + Vector3.UP * Shot.RELEASE), "3D release with " + style)
+			avatar.free()
+	await click("gender", "boy")
+	check(app.draft.members[3].look.hair == "twists", "slot follows gender")
+	await click("gender", "girl")
+	check(app.draft.members[3].look.hair == "waves", "slot survives round trip")
+
+
+func standard() -> void:
+	check(not app.shot.assist and app.shot.spot == 2 and app.shot.angle == 0 and app.shot.arc == 52, "initial Standard setup")
+	check(app.court.avatar.look.hair == "waves" and control("arc", 1) != null, "3D selection and arc control")
+	drag(app.view.angle_text, Vector2(53, 3))
+	drag(app.view.arc_text, Vector2(0, -75))
+	check(app.shot.angle == 5 and app.shot.arc == 59 and app.charge == "idle", "drag number without starting shot")
+	drag(app.view.angle_text, Vector2(-235, 0))
+	drag(app.view.arc_text, Vector2(0, 268))
+	check(app.shot.angle == -Shot.MAX_AIM and app.shot.arc == Shot.MIN_ARC and app.charge == "idle", "drag limits")
+	check(control("aim", -1).disabled and control("arc", -1).disabled, "bounded controls")
+	key(KEY_R, true)
+	var target := app.court.target_power
+	var bar_x: float = app.view.window.position.x
+	var start := Shot.sample(app.court.preview, 0.42)
+	key(KEY_UP, true)
+	await click("arc", 1)
+	check(app.shot.arc == 54 and app.court.target_power > target and app.view.window.position.x > bar_x, "arc changes strength indicator")
+	check(Shot.sample(app.court.preview, 0.42).y > start.y, "arc lifts 3D guide")
+	key(KEY_LEFT, true)
+	await click("aim", -1)
+	key(KEY_A, true)
+	check(app.shot.spot == 2 and app.shot.angle == -3 and app.view.correction == "Aim right", "angle and directional hint")
+	key(KEY_SPACE, true)
+	app._process(app.court.target_power * Shot.sweep_time(false))
+	check(not app.court.aimed and not app.view.indicated, "no green when aimed wide")
+	key(KEY_SPACE, false)
+	check(not app.court.flight.made and app.court.flight.hint == "Aim right", "power alone cannot rescue aim")
+	await finish_animation()
+	check(app.shot.angle == -3 and app.shot.arc == 54, "keep adjustments for repeat attempt")
+	key(KEY_R, true)
+	check(app.shot.angle == 0 and app.shot.arc == 52 and app.view.correction.is_empty(), "reset line")
+	key(KEY_SPACE, true)
+	app._process(target * Shot.sweep_time(false))
+	check(app.court.aimed and app.view.indicated and "%" in app.view.tip.text, "green power percentage")
+	key(KEY_SPACE, false)
+	check(app.court.flight.made and app.shot.makes == 1, "Standard Space release")
+	await finish_animation()
+	key(KEY_Q, true)
+	check(app.shot.spot == 1 and app.shot.angle == -2, "wing starts between direct and glass")
+	key(KEY_B, true)
+	check(app.shot.bank and app.view.correction == "Aim left", "bank requires glass angle")
+	key(KEY_LEFT, true)
+	key(KEY_LEFT, true)
+	check(app.view.correction.is_empty(), "glass lined up")
+	await click("charge")
+	check(app.charge == "tap", "Standard tap starts")
+	app._process(app.court.target_power * Shot.sweep_time(false) - app.charge_time)
+	await click("charge")
+	check(app.court.flight.made and app.court.flight.banked and app.shot.makes == 2, "Standard tap bank")
+	await finish_animation()
+	key(KEY_E, true)
+	check(app.shot.spot == 2 and app.shot.angle == 0, "new spot resets line")
+	key(KEY_S, true)
+	key(KEY_D, true)
+	check(app.shot.arc == 51 and app.shot.angle == 1, "WASD controls")
+	await click("return")
+
+
 func practice() -> void:
 	var previous := app.store.previous
+	check(app.shot.assist and control("aim") == null and control("arc") == null, "Easy uses original controls")
 	var hold := control("charge").get_global_rect().get_center()
 	mouse(hold, true)
 	check(app.charge == "hold", "hold button down")
@@ -260,10 +365,13 @@ func play_board() -> void:
 	check(not app.prefs.assist, "standard shooting option")
 	await click("assist")
 	await click("close")
+	check(app.view.dice_views.size() == 1, "one die shown before a normal turn")
+	# Four steps leave room to exercise a tile tap, swipe and keyboard step.
+	app.model.rng.seed = 1
 	await click("action")
 	app._process(0.55)
 	var model := app.model
-	check(model.g.phase == "move", "roll button")
+	check(model.g.phase == "move" and model.g.dice == [4] and app.view.dice_views.size() == 1, "single die roll button")
 	var target: int = model.legal_moves()[0]
 	var location := app.camera.unproject_position(app.board.to_global(app.board.cell_pos(target)))
 	mouse(location, true)
@@ -277,6 +385,31 @@ func play_board() -> void:
 	if model.g.phase == "move":
 		key(KEY_UP, true)
 		check(model.current().cell == C.START - C.COLS, "keyboard step")
+	var single := match_fixture()
+	single.current().powers.change = 1
+	single.roll()
+	await load_fixture(single)
+	await click("powers")
+	await click("use", "change")
+	check(control("die") == null and control("set_face", 6) != null, "skip redundant die selection")
+	await click("set_face", 6)
+	check(single.g.dice == [6] and single.remaining() == 6, "one-die power")
+	var special := match_fixture()
+	special.current().lowest = true
+	special.current().powers.change = 1
+	await load_fixture(special)
+	check(app.view.dice_views.size() == 3, "three-dice penalty preview")
+	await click("action")
+	app._process(0.55)
+	await click("powers")
+	await click("use", "change")
+	await click("die", 2)
+	await click("set_face", 1)
+	check(special.g.dice.size() == 3 and special.g.dice[2] == 1 and special.remaining() == 1, "choose a die on a special roll")
+	var bench := match_fixture()
+	bench.current().foul = 3
+	await load_fixture(bench)
+	check(app.view.dice_views.size() == 2, "two dice for doubles on the bench")
 	var handoff := match_fixture()
 	handoff.current().opponentTurns = 2
 	handoff.roll()
@@ -286,7 +419,7 @@ func play_board() -> void:
 	check(not app.popup and app.accepted_moves, "accept handoff")
 	var early := match_fixture()
 	early.current().cell = 60
-	early.g.dice = [3, 5]
+	early.g.dice = [5]
 	early.begin_move()
 	await load_fixture(early)
 	key(KEY_UP, true)
@@ -402,6 +535,52 @@ func play_cards() -> void:
 	check(game.g.active == 1 and game.g.players[0].heat == 1 and not game.g.penalty, "Heat shield")
 
 
+func standard_match() -> void:
+	var game := arc_fixture()
+	game.current().cell = C.SHOTS[4]
+	game.current().powers.touch = 1
+	await load_fixture(game)
+	await click("help")
+	await click("assist")
+	await click("close")
+	check(not app.prefs.assist and app.court.angle == 3 and app.view.correction == "Aim left", "Standard switch during a match")
+	await click("bank", true)
+	await click("arc", 1)
+	for i in 3:
+		key(KEY_RIGHT, true)
+	check(app.court.angle == 6 and app.court.arc == 53 and app.view.correction.is_empty(), "corner bank lined up")
+	await click("powers")
+	await click("use", "touch")
+	check(app.shot.bank and app.shot.angle == 6 and app.shot.arc == 53, "power-up keeps manual setup")
+	key(KEY_SPACE, true)
+	app._process(app.court.target_power * Shot.sweep_time(false))
+	key(KEY_SPACE, false)
+	check(app.court.flight.banked and game.g.shots == [true] and app.store.load_match().current().makes == 2, "manual bank saved on release")
+	await finish_animation()
+	check(app.shot.angle == 6 and app.shot.arc == 53 and app.shot.bank, "repeat attempt keeps manual setup")
+	key(KEY_SPACE, true)
+	app._process(0.22)
+	key(KEY_SPACE, false)
+	check(game.g.shots == [true, false] and app.court.flight.hint == "Release a little later", "manual shot timing feedback")
+	await finish_animation()
+	await click("action")
+	check(game.g.active == 1 and game.g.dice == [0], "next player returns to one die")
+	game = card_fixture(33)
+	await load_fixture(game)
+	await click("answer", 1)
+	await click("answer", 0)
+	await click("challenge_shot")
+	check(app.shot.blind and not app.shot.bank and app.shot.arc == 52 and app.shot.angle == 0, "fresh Ice the Shooter controls")
+	check(not app.court.guides.visible and not app.view.meter.visible and app.view.correction.is_empty(), "no aiming help on ice")
+	key(KEY_SPACE, true)
+	app._process(app.court.target_power * Shot.sweep_time(false))
+	check(not app.view.indicated and not app.court.aimed and "%" not in app.view.tip.text, "no hidden power cue")
+	key(KEY_SPACE, false)
+	await finish_animation()
+	check(game.current().powers.shield == 1, "blind shot rewarded")
+	await click("next")
+
+
 func finish_match() -> void:
 	var game := match_fixture()
 	var p := game.current()
@@ -409,7 +588,7 @@ func finish_match() -> void:
 	Game.credit_color(p, "red")
 	Game.credit_color(p, "orange")
 	p.makes = 4
-	game.g.dice = [3, 1]
+	game.g.dice = [4]
 	game.begin_move()
 	await load_fixture(game)
 	key(KEY_UP, true)

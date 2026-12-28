@@ -17,6 +17,8 @@ const DIRECTIONS := {
 	KEY_LEFT: Vector2i.LEFT, KEY_UP: Vector2i.UP, KEY_DOWN: Vector2i.DOWN, KEY_RIGHT: Vector2i.RIGHT,
 	KEY_Q: Vector2i(-1, -1), KEY_E: Vector2i(1, -1), KEY_Z: Vector2i(-1, 1), KEY_C: Vector2i(1, 1),
 }
+const AIM_KEYS := {KEY_LEFT: -1, KEY_RIGHT: 1, KEY_A: -1, KEY_D: 1}
+const ARC_KEYS := {KEY_DOWN: -1, KEY_UP: 1, KEY_S: -1, KEY_W: 1}
 
 @onready var arena: Arena = $Arena
 @onready var board: Board = $Board
@@ -98,6 +100,7 @@ func sync(write := true) -> void:
 	swipe = Vector2.INF
 	charge = "idle"
 	if not practice:
+		var previous := shot
 		shot = {}
 		if draft.is_empty() and model.g.phase == "shoot":
 			var player := model.shooter()
@@ -107,6 +110,14 @@ func sync(write := true) -> void:
 				"practice": false, "player": model.g.players[player], "number": player + 1, "spot": model.spot(),
 				"assist": prefs.assist, "bank": glass, "blind": bool(trial and trial.shot.blind),
 			}
+			reset_line()
+			# Preserve the line across powers and repeat attempts. Leaving
+			# this shooting turn clears shot, even for the same player.
+			var same_basket: bool = is_same(previous.get("player"), shot.player) and previous.get("spot") == shot.spot
+			if same_basket and not trial and not shot.assist and not previous.practice:
+				shot.angle = previous.angle
+				shot.arc = previous.arc
+				shot.bank = previous.bank
 	present()
 	if practice or not draft.is_empty():
 		return
@@ -159,7 +170,8 @@ func present() -> void:
 		attach(shot_view, viewport)
 		shot_view.build(shot, model)
 		if charge != "flight":
-			court.open(camera, shot.spot, shot.player.look, shot.number, prefs.theme, shot.assist, shot.bank, shot.blind)
+			court.open(camera, shot.spot, shot.player.look, shot.number, prefs.theme, shot.assist, shot.bank, shot.blind, shot.angle, shot.arc)
+			shot_view.indicators(shot.angle, shot.arc, court.target_power, court.hint)
 		else:
 			shot_view.status("flight", 0)
 			if court.elapsed >= court.flight.event_time:
@@ -244,6 +256,34 @@ func current_assist() -> bool:
 	return draft.assist if not draft.is_empty() else prefs.assist
 
 
+func reset_line() -> void:
+	shot.angle = Shot.starting_angle(shot.spot) if not shot.assist and not shot.blind else 0
+	shot.arc = Shot.DEFAULT_ARC
+
+
+func adjust_line(action: String, amount: int) -> void:
+	if shot.is_empty() or shot.assist or popup or charge == "flight":
+		return
+	var old_angle: int = shot.angle
+	var old_arc: int = shot.arc
+	if action == "aim":
+		shot.angle = clampi(shot.angle + amount, -Shot.MAX_AIM, Shot.MAX_AIM)
+	elif action == "arc":
+		shot.arc = clampi(shot.arc + amount, Shot.MIN_ARC, Shot.MAX_ARC)
+	else:
+		reset_line()
+	if shot.angle == old_angle and shot.arc == old_arc:
+		return
+	court.set_line(shot.angle, shot.arc)
+	court.frame(get_viewport().get_visible_rect().size)
+	var hud_view := view as ShotHud
+	hud_view.indicators(shot.angle, shot.arc, court.target_power, court.hint)
+	if charge != "idle":
+		var power := Shot.level(charge_time, shot.assist)
+		court.aim(power)
+		hud_view.status(charge, power)
+
+
 func start_practice() -> void:
 	var player: Dictionary = draft.members[draft.selected] if draft.size() else model.current()
 	var number: int = draft.selected + 1 if draft.size() else model.g.active + 1
@@ -252,6 +292,7 @@ func start_practice() -> void:
 		"practice": true, "player": player, "number": number, "spot": 2, "assist": current_assist(),
 		"bank": false, "blind": false, "attempts": 0, "makes": 0, "streak": 0,
 	}
+	reset_line()
 	sync(false)
 
 
@@ -304,7 +345,10 @@ func handle(action: String, value: Variant = null) -> void:
 		"spot":
 			if practice:
 				shot.spot = posmod(shot.spot + int(value), Shot.SPOTS.size())
+				reset_line()
 				sync(false)
+		"aim", "arc":
+			adjust_line(action, int(value))
 		"bank":
 			cancel_charge()
 			shot.bank = value
@@ -359,7 +403,7 @@ func handle(action: String, value: Variant = null) -> void:
 		"die":
 			open_popup("power_choice", {"id": "change", "die": value})
 		"set_face":
-			if model.activate("change", {"index": details.die, "face": value}):
+			if model.activate("change", {"index": details.get("die", 0), "face": value}):
 				sync()
 
 
@@ -382,6 +426,7 @@ func change_setting(action: String, value: Variant) -> void:
 				prefs.assist = not prefs.assist
 			if shot.size():
 				shot.assist = current_assist()
+				reset_line()
 			details.assist = current_assist()
 		"reduced":
 			prefs.reduced = not prefs.reduced
@@ -477,7 +522,7 @@ func release() -> void:
 	# callback or frame delta can award a second shot or repeat a card.
 	var result := court.release(Shot.level(charge_time, shot.assist))
 	if not result.made and not shot.blind:
-		result.hint = Shot.timing_hint(charge_time, shot.assist)
+		result.hint = court.hint if court.hint else Shot.timing_hint(charge_time, shot.assist, court.target_power)
 	charge = "flight"
 	(view as ShotHud).status("flight", 0)
 	if practice:
@@ -623,11 +668,19 @@ func _input(event: InputEvent) -> void:
 					lift("key")
 			elif event.pressed:
 				main_action()
+	elif event.pressed and court.visible and not shot.assist and (event.keycode in AIM_KEYS or event.keycode in ARC_KEYS):
+		if event.keycode in AIM_KEYS:
+			adjust_line("aim", AIM_KEYS[event.keycode])
+		else:
+			adjust_line("arc", ARC_KEYS[event.keycode])
+		get_viewport().set_input_as_handled()
 	elif event.pressed and not event.echo:
 		if court.visible and event.keycode == KEY_B and charge == "idle":
 			handle("bank", not shot.bank)
-		elif practice and event.keycode in [KEY_LEFT, KEY_RIGHT] and charge == "idle":
-			handle("spot", 1 if event.keycode == KEY_RIGHT else -1)
+		elif court.visible and event.keycode == KEY_R and not shot.assist:
+			adjust_line("reset_line", 0)
+		elif practice and charge == "idle" and (event.keycode in [KEY_Q, KEY_E] or (shot.assist and event.keycode in [KEY_LEFT, KEY_RIGHT])):
+			handle("spot", 1 if event.keycode in [KEY_RIGHT, KEY_E] else -1)
 		elif board.visible and event.keycode in DIRECTIONS:
 			var d: Vector2i = DIRECTIONS[event.keycode]
 			walk(Game.C.neighbor(model.current().cell, d.x, d.y))

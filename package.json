@@ -1,6 +1,6 @@
 {
   "name": "hoopin",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Hoopin’ v2, a local multiplayer 3D basketball board game built in Godot.",
   "type": "module",
