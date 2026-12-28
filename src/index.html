@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1034">
+  <title>Hoopin’ · Basketball Board Game</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23ff8c24' stroke='%230b153b' stroke-width='3'/%3E%3Cpath d='M2 20h36 M20 2v36 M8 6q14 14 0 28 M32 6q-14 14 0 28' fill='none' stroke='%230b153b' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main id="game" data-theme="classic">
+  <canvas id="arena" aria-hidden="true"></canvas>
+  <canvas id="scene" tabindex="0" aria-label="Basketball court. Roll the dice, then tap a neighboring space, or use the arrow keys and Q, E, Z, C for diagonals."></canvas>
+  <div class="shade"></div>
+  <header>
+    <h1 aria-label="Hoopin’">
+      <svg viewBox="0 0 320 110" class="logo" aria-hidden="true">
+        <defs>
+          <radialGradient id="leather" cx=".32" cy=".16" r=".85">
+            <stop stop-color="#ffd864"/><stop offset=".52" stop-color="#ff9127"/><stop offset=".92" stop-color="#ef4a0f"/><stop offset="1" stop-color="#b32818"/>
+          </radialGradient>
+          <linearGradient id="type" x2="0%" y2="100%">
+            <stop stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#bcdeff"/>
+          </linearGradient>
+          <path id="o" fill-rule="evenodd" d="M0 9 9 0H33L40 8V50L31 59H7L0 51ZM15 14V45H25V14Z"/>
+          <g id="word">
+            <path d="M0 0H15V22H26V0H41V59H26V36H15V59H0Z"/>
+            <use href="#o" x="45"/><use href="#o" x="89"/>
+            <path fill-rule="evenodd" d="M133 0H167L174 8V31L165 40H148V59H133ZM148 13V27H159V13Z"/>
+            <path d="M178 0H193V59H178Z M197 0H212L225 28V0H240V59H225L212 32V59H197ZM245 0H260L253 23H243Z"/>
+          </g>
+        </defs>
+        <g transform="rotate(-5 140 60)" stroke="#060d2e" stroke-linejoin="round">
+          <g transform="rotate(-34 46 53)" stroke-width="4.5">
+            <circle cx="46" cy="53" r="39" fill="url(#leather)" stroke-width="6"/>
+            <path d="M7 52Q40 38 85 54 M47 14Q29 44 46 92 M22 23Q48 45 19 81 M73 25Q37 44 72 82" fill="none"/>
+            <path d="M16 42Q21 27 38 22" stroke="#ffe987" stroke-linecap="round" fill="none" stroke-width="3"/>
+          </g>
+          <path d="M2 79 280 78 16 97 64 85Z" fill="#ffae1b" stroke-width="5"/>
+          <g transform="translate(59,19) skewX(-12)">
+            <use href="#word" y="6" stroke-width="13" fill="#0a2053"/>
+            <use href="#word" y="4" stroke-width="5" stroke="#3465c4" fill="#3465c4"/>
+            <use href="#word" stroke-width="9" fill="#060d2e"/>
+            <use href="#word" fill="url(#type)" stroke="none"/>
+          </g>
+          <path d="M94 92 282 80 277 90Z" fill="#ff7814" stroke-width="4"/>
+        </g>
+      </svg>
+    </h1>
+    <nav aria-label="Game controls">
+      <button id="sound" class="round" title="Mute sound" aria-label="Mute sound" data-icon="sound"></button>
+      <button id="view" class="round" title="Change camera" aria-label="Change camera" data-icon="camera"></button>
+      <button id="theme" class="round" title="Arena style" aria-label="Arena style" data-icon="palette"></button>
+      <button id="help" class="round" title="How to play" aria-label="How to play" data-icon="help"></button>
+    </nav>
+  </header>
+
+  <section id="picker" aria-labelledby="pickerTitle" hidden>
+    <div class="pickHeader">
+      <h2 id="pickerTitle">Player <em>Select</em></h2>
+      <div class="countPicker">
+        <label><span>Players</span><select id="playerCount"></select></label>
+        <label><span>Teams</span><select id="teamCount"></select></label>
+      </div>
+    </div>
+    <div class="pickLayout">
+      <div class="stage">
+        <div class="spotlight">
+          <canvas id="preview" width="960" height="960" role="img" aria-label="Player preview"></canvas>
+        </div>
+        <div class="lineup">
+          <h3>Your lineup</h3>
+          <div id="slots" role="group" aria-label="Choose a player to customize"></div>
+        </div>
+      </div>
+      <div class="locker">
+        <div class="kitPanel">
+          <div class="kitHeader">
+            <label class="nameTag">
+              <span class="sr">Player name</span>
+              <input type="text" maxlength="14" autocomplete="off" id="playerName" spellcheck="false" enterkeyhint="done">
+              <i data-icon="edit"></i>
+            </label>
+            <div class="gender" role="group" aria-label="Player">
+              <button data-key="gender" data-value="boy">Boy</button>
+              <button data-key="gender" data-value="girl">Girl</button>
+            </div>
+          </div>
+          <div class="kitOptions">
+            <div class="kitRow" id="teamRow" hidden>
+              <h3 id="teamLabel">Team</h3>
+              <div id="teamOptions" role="group" aria-labelledby="teamLabel"></div>
+            </div>
+            <div class="kitRow">
+              <h3 id="skinLabel">Skin tone</h3>
+              <div id="skin" class="swatches" role="group" aria-labelledby="skinLabel"></div>
+            </div>
+            <div class="kitGallery">
+              <h3 id="hairLabel">Hairstyle</h3>
+              <div id="hair" role="group" aria-labelledby="hairLabel"></div>
+            </div>
+            <div class="kitRow">
+              <h3 id="hairColorLabel">Hair color</h3>
+              <div id="hairColor" class="swatches" role="group" aria-labelledby="hairColorLabel"></div>
+            </div>
+            <div class="kitRow">
+              <h3 id="uniformLabel">Uniform</h3>
+              <div id="uniform" class="swatches" role="group" aria-labelledby="uniformLabel"></div>
+            </div>
+            <div class="kitGallery">
+              <h3 id="shoesLabel">Shoes</h3>
+              <div id="shoes" role="group" aria-labelledby="shoesLabel"></div>
+            </div>
+            <div class="kitRow">
+              <h3 id="shoeColorLabel">Shoe color</h3>
+              <div id="shoeColor" class="swatches" role="group" aria-labelledby="shoeColorLabel"></div>
+            </div>
+          </div>
+        </div>
+        <div id="teamMessage" role="status" hidden></div>
+        <div class="kickoff">
+          <button id="cancelSetup" hidden>Cancel</button>
+          <label class="easyToggle" title="Show the full shot path and highlight shots that will go in">
+            <span>Easy mode</span>
+            <input id="easyMode" type="checkbox" role="switch" autocomplete="off">
+          </label>
+          <button class="primary" id="startGame">Start game</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="score" class="panel boardHud" aria-label="Scoreboard">
+    <button id="standings" class="scoreTitle" title="See all standings" aria-label="See all standings" aria-haspopup="dialog">
+      <i data-icon="trophy"></i><span>Scoreboard</span><b aria-hidden="true">›</b>
+    </button>
+    <div id="teamProgress" hidden></div>
+    <div id="roster"></div>
+    <button id="setup"><i data-icon="users"></i><span>Players</span><i data-icon="edit"></i></button>
+  </aside>
+  <section id="goals" class="boardHud" aria-label="Current player's goals">
+    <h2><span>Game goals</span></h2>
+    <div data-goal="orange"><i class="tile orange" data-icon="bolt"></i><span>Land on orange</span><b></b></div>
+    <div data-goal="red"><i class="tile red" data-icon="alert"></i><span>Land on red</span><b></b></div>
+    <div data-goal="shots"><i class="tile shot">3<span>PT</span></i><span>Make 4 threes</span><b></b></div>
+    <div data-goal="finish"><i class="tile finish" data-icon="flag"></i><span>Reach the finish</span><b></b></div>
+  </section>
+
+  <section id="turn" class="boardHud" aria-label="Current turn">
+    <div class="turnHeading">
+      <div id="round"></div>
+      <h2 id="playerTurn"></h2>
+      <button type="button" id="powers" title="Power-ups and penalties"><i data-icon="bolt"></i><span>Power-ups</span><b>0</b></button>
+    </div>
+    <div id="dice" role="img" aria-label="Two six-sided dice"></div>
+    <button class="primary" id="action">Roll dice</button>
+    <div id="hint"></div>
+  </section>
+  <section id="shooter" hidden>
+    <div class="shotTitle"><div id="shooterName"></div><h2>Three-point shot</h2><div id="attempts"></div></div>
+    <label class="arcControl">Arc <output id="arcValue">52°</output><input id="shotArc" type="range" min="25" max="75" value="52" aria-label="Shot arc in degrees"></label>
+    <div class="shotHelp"><h2 id="aimLabel">Pull back &amp; release</h2><div id="shotTip"></div></div>
+  </section>
+  <div id="toast" role="status" hidden></div>
+  <div id="access" role="status" class="sr"></div>
+  <dialog id="dialog" class="panel" aria-labelledby="dialogTitle">
+    <canvas id="privacyArena" aria-hidden="true" hidden></canvas>
+    <button class="round close" data-icon="close" aria-label="Close"></button>
+    <div id="dialogBody"></div>
+  </dialog>
+</main>
+<script id="gameEntry">
+  // Only Vite replaces the dev flag and processes the game's asset imports.
+  // Direct opens and plain static servers use the self-contained game.
+  if ('%DEV%' === 'true') import('./main.js')
+  else location.replace('../dist/index.html')
+</script>
+</body>
+</html>

@@ -1,0 +1,637 @@
+/* Full-screen player select. The arena, spotlight and player use separate layers. */
+.picking {
+  --u: clamp(.73px,min(.118dvh,.087vw),1.15px);
+  --bar: clamp(81px,14dvh,145px);
+  --limit: min(92vw,calc(1180 * var(--u)));
+}
+.picking nav, .picking #scene, .picking .boardHud, .picking .shade, .picking #toast {
+  display: none !important;
+}
+#game.picking h1 {
+  z-index: 1;
+  top: calc(var(--bar) * .5);
+  left: max(3vw, (100vw - var(--limit)) / 2);
+  width: min(19vw,calc(236 * var(--u)));
+  transform: translateY(-50%) rotate(-3deg);
+  pointer-events: none;
+}
+#picker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: var(--bar) minmax(0,1fr);
+  padding-bottom: max(3.5dvh,env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse 42% 44% at 28% 42%, #125fed52, transparent),
+    linear-gradient(110deg,#06133936,#080e3166);
+  --gold: #ffda36;
+  --label: clamp(17px,calc(21 * var(--u)),24px);
+}
+#picker canvas {pointer-events:none}
+.pickHeader, .pickLayout {
+  width:var(--limit);
+  margin-inline:auto;
+}
+.pickHeader {
+  display:grid;
+  align-items:center;
+  grid-template-columns:1fr auto 1fr;
+}
+#pickerTitle {
+  grid-column:2;
+  font:var(--head);
+  font-size:min(5.3vw,calc(66 * var(--u)));
+  letter-spacing:.005em;
+  transform:rotate(-2deg);
+  text-shadow:0 .075em 0 #070d30,0 .13em .18em #000723b3;
+  white-space:nowrap;
+}
+#pickerTitle em {color:var(--gold)}
+#pickerTitle::before, #pickerTitle::after, .lineup h3::before, .lineup h3::after {
+  display:inline-block;
+  content:"";
+  transform:skewX(-24deg) translateY(-.08em);
+  width:.57em;
+  height:.45em;
+  margin-inline:.22em;
+  background:linear-gradient(90deg,#ffcf3180 0 16%,transparent 16% 28%,#ffdc30bb 28% 51%,transparent 51% 63%,#ffdc30 63%);
+}
+#pickerTitle::after,.lineup h3::after {transform:skewX(-24deg) translateY(-.08em) scaleX(-1)}
+.countPicker {
+  justify-self:end;
+  display:flex;
+  gap:calc(13 * var(--u));
+  align-items:center;
+}
+.countPicker span,.lineup h3,#picker .kitOptions h3 {
+  font:var(--head);
+  font-size:var(--label);
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  text-shadow:0 2px #040d30;
+}
+.countPicker label {
+  display:grid;
+  justify-items:center;
+  gap:calc(4 * var(--u));
+  position:relative;
+}
+.countPicker select {
+  appearance:none;
+  -webkit-appearance:none;
+  width:max(68px,calc(98 * var(--u)));
+  height:max(34px,calc(44 * var(--u)));
+  padding:0 1.15em .08em .4em;
+  text-align:center;
+  text-align-last:center;
+  font:var(--bold);
+  font-size:max(17px,calc(23 * var(--u)));
+  text-transform:uppercase;
+  color:var(--gold);
+  background:linear-gradient(#263e7b,#12245a);
+  border:2px solid #7896d7;
+  border-radius:calc(12 * var(--u));
+  box-shadow:inset 0 2px #ffffff26,0 3px #030d2e;
+  cursor:pointer;
+}
+.countPicker label::after {
+  content:"";
+  position:absolute;
+  right:16%;
+  bottom:max(14px,calc(19 * var(--u)));
+  width:calc(7 * var(--u));
+  aspect-ratio:1;
+  border:solid white;
+  border-width:0 3px 3px 0;
+  transform:rotate(45deg);
+  pointer-events:none;
+}
+.countPicker select:focus-visible {outline:3px solid var(--sky);outline-offset:3px}
+.countPicker select:hover {border-color:var(--sky)}
+.countPicker option {color:#102050;background:white}
+.countPicker option:disabled {color:#9499a7}
+.gender {
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  background:#071337;
+  border:1px solid #5876bb;
+  border-radius:14px;
+  box-shadow:0 2px #02091e,inset 0 2px 4px #01052296;
+}
+.gender button {
+  height:calc(39 * var(--u));
+  min-width:calc(42 * var(--u));
+  border-radius:9px;
+  font:var(--bold);
+  font-size:calc(23 * var(--u));
+  color:#c8d9fd;
+}
+.pickLayout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) min(46vw,calc(538 * var(--u)));
+  gap:calc(50 * var(--u));
+  height:min(100%,calc(698 * var(--u)));
+  align-self:center;
+  min-height:0;
+}
+.stage {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  min-height:0;
+  padding-bottom:calc(6 * var(--u));
+}
+.spotlight {
+  position:relative;
+  isolation:isolate;
+}
+.spotlight::before,.spotlight::after {
+  position:absolute;
+  z-index:-1;
+  inset:-8% -12% 0;
+  content:"";
+  pointer-events:none;
+}
+.spotlight::before {
+  background:radial-gradient(ellipse closest-side,#81edff99, #2783f782 52%, transparent 100%);
+}
+.spotlight::after {
+  inset:-13% -7% 8%;
+  background:linear-gradient(#b8efff88, #b5efff0f 53%, #91deff22);
+  clip-path:polygon(36% 0,64% 0,98% 100%,2% 100%);
+  mask-image:linear-gradient(transparent,#000 20%,#000 76%,transparent);
+}
+#preview {
+  object-fit:contain;
+  filter:drop-shadow(0 9px 9px #020d3680);
+}
+.lineup {
+  position:relative;
+  text-align:center;
+  padding-top:calc(9 * var(--u));
+}
+.lineup h3 {
+  font-size:calc(24 * var(--u));
+  margin-bottom:calc(13 * var(--u));
+}
+.lineup h3::before,.lineup h3::after {
+  height:.21em;
+  width:2em;
+  background:linear-gradient(90deg,transparent,#ffffffb8);
+  margin-inline:.5em;
+  vertical-align:middle;
+}
+#slots {
+  display:grid;
+  grid-template-columns:repeat(var(--count),minmax(0,1fr));
+  justify-content:center;
+  gap:calc(12 * var(--u));
+  max-width:calc(495 * var(--u));
+  margin:auto;
+}
+#slots button {
+  position:relative;
+  gap:calc(10 * var(--u));
+  height:calc(76 * var(--u));
+  padding:0 calc(12 * var(--u));
+  background:linear-gradient(120deg, color-mix(in srgb,var(--team),#172750 56%),#101b47 72%);
+  border:2px solid #5974b2;
+  border-radius:calc(16 * var(--u));
+  box-shadow:inset 0 2px #fff2,0 4px #020722;
+  font:var(--head);
+  font-size:calc(26 * var(--u));
+  text-transform:uppercase;
+  letter-spacing:.015em;
+  text-shadow:0 2px #000825;
+}
+#slots button[aria-pressed=true] {
+  background:linear-gradient(120deg,color-mix(in srgb,var(--team),#152456 12%),#153989);
+  border-color:var(--gold);
+  box-shadow:inset 0 2px #fffc7c44,0 0 0 1px #ffcc2c,0 5px #040b26,0 0 25px #ffcf241f;
+}
+#slots button[aria-pressed=true]::before {
+  content:"";
+  position:absolute;
+  top:-1px;
+  width:calc(17 * var(--u));
+  height:calc(8 * var(--u));
+  background:var(--gold);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+#slots button span {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  padding-inline:2px;
+  max-width:100%;
+}
+#slots canvas,#hair canvas,#shoes canvas {
+  position:static;
+  object-fit:contain;
+  flex-shrink:0;
+  width:100%;
+}
+#slots canvas {
+  width:calc(73 * var(--u));
+  height:91%;
+  filter:drop-shadow(0 3px #060e2f54);
+}
+#slots.many button {
+  flex-direction:column;
+  gap:0;
+  height:calc(98 * var(--u));
+  padding:4px;
+  font-size:calc(20 * var(--u));
+}
+#slots.many canvas {height:67%;width:96%}
+#slots.large {gap:calc(9 * var(--u));max-width:calc(545 * var(--u))}
+#slots.large button {
+  height:calc(82 * var(--u));
+  font-size:calc(18 * var(--u));
+  min-width:0;
+}
+#slots button b {
+  position:absolute;
+  top:-3px;
+  right:-3px;
+  font:var(--bold);
+  font-size:max(11px,calc(14 * var(--u)));
+  min-width:1.6em;
+  padding:.14em .24em .22em;
+  color:white;
+  background:color-mix(in srgb,var(--badge),#061030 42%);
+  border:1px solid color-mix(in srgb,var(--badge),white 38%);
+  border-radius:.48em;
+  box-shadow:0 2px 3px #03103285;
+  text-shadow:0 1px 2px #000722ae;
+}
+
+/* Locker controls */
+.locker {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-height:0;
+  min-width:0;
+  gap:calc(23 * var(--u));
+  padding-bottom:calc(9 * var(--u));
+  position:relative;
+}
+.kitPanel {
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(145deg,#223973,#121f4a 62%,#0c173b);
+  border:2px solid #607fc6;
+  border-radius:calc(24 * var(--u));
+  box-shadow:0 5px 0 #040a28,0 5px 0 2px #05092088,0 18px 45px #03082473;
+  overflow:hidden;
+  min-height:0;
+}
+.kitHeader {
+  display:flex;
+  flex-shrink:0;
+  align-items:center;
+  gap:calc(20 * var(--u));
+  padding:calc(17 * var(--u)) calc(25 * var(--u));
+  border-bottom:1px solid #8097dd70;
+  box-shadow:inset 0 2px #ffffff36;
+  background:repeating-linear-gradient(115deg,#fff0 0 9px,#ffffff08 9px 16px),
+    linear-gradient(110deg,color-mix(in srgb,var(--team),#192864 38%),#1a316b);
+}
+.nameTag {
+  position:relative;
+  display:flex;
+  align-items:center;
+  min-width:0;
+  flex:1;
+  cursor:text;
+}
+#playerName {
+  color:white;
+  padding:0 1.04em .14em .03em;
+  height:calc(46 * var(--u));
+  background:transparent;
+  border:none;
+  border-bottom:2px solid #d2e8ff6e;
+  border-radius:0;
+  width:100%;
+  min-width:0;
+  text-shadow:0 2px 3px #0c1c4c;
+  user-select:text;
+  -webkit-user-select:text;
+  font:var(--head);
+  font-size:calc(36 * var(--u));
+  text-overflow:ellipsis;
+}
+#playerName::placeholder {color:#c5dbff}
+#playerName:focus {outline:none;border-color:var(--gold)}
+.nameTag i {width:calc(20 * var(--u));position:absolute;right:2px;pointer-events:none}
+.gender button {
+  padding-inline:calc(20 * var(--u));
+  font:var(--head);
+  text-transform:uppercase;
+  font-size:calc(21 * var(--u));
+}
+.gender button[aria-pressed=true] {
+  background:linear-gradient(#529bff,#2a65e9);
+  box-shadow:inset 0 2px #8bc7ff,0 2px #153895;
+  color:white;
+  text-shadow:0 1px #13286b;
+}
+.kitOptions {
+  display:flex;
+  flex-direction:column;
+  gap:calc(16 * var(--u));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:calc(21 * var(--u)) calc(25 * var(--u)) calc(24 * var(--u));
+  scrollbar-width:thin;
+  scrollbar-color:#668bd9 #0b1841;
+}
+.kitOptions>* {flex-shrink:0}
+.kitRow {
+  display:grid;
+  align-items:center;
+  grid-template-columns:calc(118 * var(--u)) minmax(0,1fr);
+}
+#teamOptions {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:calc(10 * var(--u));
+}
+#teamOptions button {
+  position:relative;
+  height:max(29px,calc(36 * var(--u)));
+  font:var(--bold);
+  font-size:max(16px,calc(21 * var(--u)));
+  border-radius:calc(10 * var(--u));
+  background:linear-gradient(#ffffff1f,transparent),color-mix(in srgb,var(--badge),#08102c 31%);
+  border:2px solid var(--badge);
+  box-shadow:0 2px #030a26;
+  text-shadow:0 1px 3px #010725;
+}
+#teamOptions button[aria-pressed=true] {
+  border-color:white;
+  outline:2px solid var(--gold);
+  outline-offset:1px;
+}
+#teamOptions button:focus-visible {outline:3px solid var(--sky)}
+#teamOptions button.underfilled::after {
+  content:'!';
+  background:#ffdc42;
+  color:#101730;
+  position:absolute;
+  top:-6px;
+  right:-5px;
+  border-radius:50%;
+  width:1.2em;
+  font-size:13px;
+  line-height:1.2;
+  text-shadow:none;
+}
+#teamMessage {
+  font-size:max(12px,calc(15 * var(--u)));
+  color:#e2f2ff;
+  text-align:center;
+  line-height:1.25;
+  text-wrap:balance;
+  text-shadow:0 1px 3px #010521;
+}
+#teamMessage.warning {color:#ffdc48}
+.locker:has(#teamMessage:not([hidden])) {gap:calc(13 * var(--u))}
+.kitOptions:has(#teamRow:not([hidden])) {gap:calc(12 * var(--u));padding-block:calc(16 * var(--u))}
+@media (min-width:760px) and (min-height:561px) and (min-aspect-ratio:9/10) {
+  .locker:has(#teamMessage:not([hidden])) .kitHeader {padding-block:calc(10 * var(--u))}
+  .kitOptions:has(#teamRow:not([hidden])) .kitGallery h3 {margin-bottom:calc(5 * var(--u))}
+  .kitOptions:has(#teamRow:not([hidden])) #shoes button {height:calc(76 * var(--u))}
+}
+#startGame:disabled {filter:grayscale(.85) brightness(.72)}
+.swatches {
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  align-items:center;
+  justify-items:center;
+  gap:calc(7 * var(--u));
+}
+.swatches button {
+  position:relative;
+  width:100%;
+  aspect-ratio:1;
+  max-width:calc(40 * var(--u));
+  border:2px solid #b7d1ff4d;
+  border-radius:50%;
+  box-shadow:0 2px 0 #050e33,inset 0 3px 3px #ffffff42,inset 0 -3px 2px #020d3629;
+  background:linear-gradient(160deg,#ffffff1f 0%,transparent 68%),var(--swatch);
+}
+.swatches button svg {
+  display:none;
+  width:56%;
+  height:56%;
+  color:#fff;
+  filter:drop-shadow(0 1px 2px #091331) drop-shadow(0 0 1px #000);
+}
+.swatches button[aria-pressed=true] {
+  outline:2.5px solid var(--gold);
+  outline-offset:2px;
+  border-color:#e3f7ff73;
+}
+.swatches button[aria-pressed=true] svg {display:block}
+.swatches button:focus-visible {outline:3px solid #87ffff;outline-offset:3px}
+.kitGallery h3 {margin-bottom:calc(9 * var(--u))}
+#hair, #shoes {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:calc(10 * var(--u));
+}
+#shoes {grid-template-columns:repeat(4,minmax(0,1fr))}
+.kitGallery button {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  height:calc(68 * var(--u));
+  min-width:0;
+  background:linear-gradient(#213973,#122254);
+  box-shadow:0 3px 0 #040f32,inset 0 2px 0 #ffffff0f;
+  border:2px solid #455e97;
+  border-radius:calc(13 * var(--u));
+}
+.kitGallery button[aria-pressed=true] {
+  border-color:var(--gold);
+  background:linear-gradient(#42599b,#244da1);
+  box-shadow:inset 0 1px #ffffff54,0 2px 0 #a36515;
+  color:#ffe452;
+}
+#hair canvas {height:93%;width:95%}
+#shoes button {
+  height:calc(84 * var(--u));
+  gap:1px;
+  padding-bottom:calc(5 * var(--u));
+  color:#e1edff;
+  font-size:max(13px,calc(14 * var(--u)));
+}
+#shoes button[aria-pressed=true] {color:var(--gold)}
+#shoes canvas {height:71%;width:91%}
+.kickoff {
+  display:flex;
+  align-items:center;
+  gap:calc(15 * var(--u));
+  flex-shrink:0;
+}
+.kickoff .easyToggle {font-size:max(16px,calc(21 * var(--u)))}
+#cancelSetup {font-size:max(14px,calc(18 * var(--u)));padding:10px 4px}
+#cancelSetup:not([hidden]) ~ #startGame {font-size:max(16px,calc(24 * var(--u)))}
+#cancelSetup:not([hidden]) + .easyToggle {flex-direction:column;gap:4px}
+@media (max-width:780px), (max-height:560px) {
+  .kickoff {gap:8px}
+  .kickoff .easyToggle {flex-direction:column;gap:4px}
+  #cancelSetup:not([hidden]) ~ #startGame {font-size:clamp(15px,4vw,18px)}
+}
+#startGame {
+  min-height:calc(64 * var(--u));
+  font-size:calc(30 * var(--u));
+  letter-spacing:.03em;
+}
+
+/* Keep the avatar and start button in view while the gear list scrolls
+   on small landscape screens or when the software keyboard appears. */
+@media (max-height:560px) and (orientation:landscape), (max-width:759px) and (orientation:landscape) {
+  .picking {--limit:95vw;--bar:clamp(50px,14dvh,75px);--u:.72px}
+  #picker {padding-bottom:12px}
+  .pickLayout {gap:2.5vw;grid-template-columns:minmax(0,1fr) minmax(318px,50vw)}
+  #pickerTitle {font-size:min(4.6vw,34px)}
+  .countPicker {gap:6px}
+  .countPicker span {font-size:15px}
+  .countPicker label {gap:1px}
+  .countPicker select {height:28px;width:60px;border-width:1px}
+  .countPicker label::after {bottom:12px}
+  .gender {padding:2px}
+  .kitHeader {padding:6px 11px}
+  .kitOptions {padding:10px 12px 14px;gap:10px}
+  .kitRow {grid-template-columns:74px minmax(0,1fr)}
+  .kitPanel {border-radius:14px}
+  .locker {gap:10px}
+  .swatches {gap:5px}
+  #slots,#slots.large {gap:5px}
+  .lineup h3 {display:none}
+  #slots button,#slots.many button {height:41px;padding:2px;gap:2px}
+  #slots button span {font-size:15px}
+  #slots.many button span {display:none}
+  #slots canvas,#slots.many canvas {width:min(37px,94%);height:94%}
+  #slots button[aria-pressed=true]::before {display:none}
+  #startGame {min-height:36px;font-size:18px}
+}
+@media (max-width:759px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+  .picking {
+    --u:clamp(.75px,min(.23vw,.109dvh),1.12px);
+    --limit:min(94vw,calc(556 * var(--u)));
+    --bar:clamp(56px,8.8dvh,100px);
+  }
+  #picker {
+    --label:clamp(16px,calc(20 * var(--u)),21px);
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:max(16px,env(safe-area-inset-bottom));
+  }
+  #game.picking h1 {
+    top:calc(env(safe-area-inset-top) + var(--bar) * .5);
+    left:max(3vw, (100vw - var(--limit)) / 2);
+    width:min(36vw,22dvh);
+  }
+  .pickHeader {display:flex;justify-content:flex-end}
+  #pickerTitle {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  .countPicker {gap:8px}
+  .gender {padding:3px}
+  .pickLayout {
+    height:min(100%,calc(886 * var(--u)));
+    grid-template-columns:100%;
+    grid-template-rows:min(31dvh,60vw) minmax(0,1fr);
+    gap:calc(12 * var(--u));
+  }
+  .stage {
+    grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);
+    grid-template-rows:100%;
+    gap:3%;
+    padding-bottom:0;
+  }
+  .lineup {padding:0;align-self:center}
+  .lineup h3 {font-size:calc(21 * var(--u));margin-bottom:8px}
+  .lineup h3::before,.lineup h3::after {display:none}
+  #slots {
+    grid-template-columns:minmax(0,1fr);
+    gap:calc(9 * var(--u));
+  }
+  #slots button,#slots.many button {
+    font-size:calc(21 * var(--u));
+    height:calc(58 * var(--u));
+    padding:2px 6px;
+    gap:5px;
+    flex-direction:row;
+  }
+  #slots.many button {height:min(6.1dvh,calc(48 * var(--u)))}
+  #slots canvas,#slots.many canvas {width:34%;height:94%}
+  .lineup:has(#slots.large) {
+    display:flex;
+    flex-direction:column;
+    align-self:stretch;
+    justify-content:center;
+    min-height:0;
+  }
+  #slots.large {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    min-height:0;
+    margin:0;
+    padding:4px 4px 6px;
+    gap:6px;
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:#6385cd transparent;
+  }
+  #slots.large button {height:clamp(37px,4.5dvh,62px);padding:1px}
+  #slots.large button span {display:none}
+  #slots.large canvas {width:88%;height:100%}
+  #slots:not(.large) button b {font-size:10px;top:-5px;right:-2px}
+  #slots button[aria-pressed=true]::before {
+    left:-1px;top:calc(50% - 7px);
+    width:7px;height:14px;
+    clip-path:polygon(0 0,100% 50%,0 100%);
+  }
+  .kitHeader {
+    padding:calc(10 * var(--u)) calc(16 * var(--u));
+    gap:calc(16 * var(--u));
+  }
+  .gender button {padding-inline:calc(18 * var(--u))}
+  #playerName {font-size:calc(32 * var(--u))}
+  .kitOptions {gap:calc(12 * var(--u));padding:calc(15 * var(--u)) calc(16 * var(--u)) calc(18 * var(--u))}
+  .kitRow {grid-template-columns:calc(93 * var(--u)) minmax(0,1fr)}
+  .swatches {gap:max(5px,calc(7 * var(--u)))}
+  .swatches button::after {position:absolute;content:"";inset:-4px;border-radius:50%}
+  .swatches button[aria-pressed=true] {outline-offset:1px}
+  #hair,#shoes {gap:calc(7 * var(--u))}
+  #hair button {height:calc(55 * var(--u))}
+  #shoes button {height:calc(72 * var(--u))}
+  .kitGallery h3 {margin-bottom:calc(6 * var(--u))}
+  .locker {gap:calc(16 * var(--u))}
+  #startGame {font-size:calc(26 * var(--u));min-height:calc(55 * var(--u))}
+}
+@media (max-height:680px) and (orientation:portrait) {
+  .pickLayout {grid-template-rows:26dvh minmax(0,1fr);gap:6px}
+  .lineup h3 {display:none}
+  #slots.many {grid-template-columns:1fr 1fr}
+  #slots.many:not(.large) button {height:50px;padding:1px}
+  #slots.many canvas {width:90%}
+  #slots.many span {display:none}
+  .kitHeader {padding-block:5px}
+  .kitOptions {gap:8px;padding-block:10px}
+  .kitGallery h3 {margin-bottom:3px}
+}
+@media (max-height:410px) and (orientation:landscape) {
+  #game.picking h1 {width:min(19vw,115px)}
+  .kitHeader {padding:4px 10px}
+  #startGame {min-height:32px}
+}
+@media (max-width:560px) and (orientation:landscape) {
+  .pickHeader {display:flex;justify-content:flex-end}
+  #pickerTitle {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  .pickLayout {grid-template-columns:minmax(0,1fr) minmax(270px,60vw)}
+  #slots.large {grid-template-columns:repeat(3,minmax(0,1fr));overflow-y:auto;max-height:99px;padding:4px}
+}

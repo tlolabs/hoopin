@@ -1,0 +1,126 @@
+/* Keep the cover opaque from its very first frame. Only its contents move. */
+#dialog[data-privacy] {
+  position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;
+  max-width:none;max-height:none;border:none;border-radius:0;
+  background:#070d2d;box-shadow:none;animation:none;
+}
+#dialog[data-privacy]::backdrop {background:#070d2d;backdrop-filter:none}
+#privacyArena {position:fixed;pointer-events:none}
+#dialog[data-privacy] #dialogBody {
+  position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100%;
+  padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  background:linear-gradient(#060e303b,#04092291);
+}
+.privacyPanel {
+  margin:auto;width:min(100%,870px);flex:none;overflow:hidden;
+  border:2px solid #7394e2;border-radius:24px;
+  background:radial-gradient(ellipse at 10% 30%,#264c99,transparent 54%),linear-gradient(155deg,#182e6a,#081435 78%);
+  box-shadow:inset 0 2px #fff3,0 6px #030a27,0 18px 54px #00031a99;
+}
+.privacyStripe {
+  display:flex;align-items:center;gap:.5em;padding:.44em .85em;
+  font:var(--head);font-size:clamp(20px,3.4vw,30px);text-transform:uppercase;letter-spacing:.035em;
+  color:#14183a;text-align:left;border-bottom:4px solid #ab420b;
+  background:repeating-linear-gradient(115deg,transparent 0 9px,#fff2 9px 16px),linear-gradient(108deg,#ff731f,#ffc550);
+}
+.privacyStripe i {width:1.18em;flex:none;transform:rotate(-8deg);color:#ff7224;background:white;border-radius:20%;padding:.12em;box-shadow:0 3px #a13e0e}
+.privacyStripe b {margin-left:auto;white-space:nowrap;font:var(--bold);font-size:.74em;letter-spacing:0}
+.privacyLayout {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center}
+.privacyPlayer {
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;align-content:center;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--team),transparent 54%),transparent);
+}
+.privacyPlayer canvas {
+  position:static;width:min(100%,42dvh);height:auto;
+  filter:drop-shadow(0 7px 6px #03092273);
+}
+.privacyPlayer b {
+  margin:-.2em 0 .75em;border:2px solid color-mix(in srgb,var(--team),white 42%);
+  color:white;background:color-mix(in srgb,var(--team),#060d30 64%);
+  font:var(--bold);font-size:clamp(15px,2.4vw,21px);text-transform:uppercase;
+  padding:.25em .75em .32em;border-radius:.45em;box-shadow:0 3px 0 #070e32;transform:rotate(-3deg);
+}
+.privacyPlay {min-width:0;padding:clamp(24px,5dvh,52px) clamp(18px,3.8vw,42px) clamp(24px,5dvh,52px) 4px}
+.privacyLabel {
+  color:var(--sky);font:var(--bold);font-size:clamp(15px,2.4vw,20px);text-transform:uppercase;
+  letter-spacing:.055em;overflow-wrap:anywhere;
+}
+#dialog[data-privacy] h2 {
+  font-size:clamp(32px,min(5vw,6.3dvh),54px);margin:.22em 0 .32em;letter-spacing:.01em;line-height:1.02;
+  outline:0;text-shadow:0 .07em #070e32;
+}
+#dialog[data-privacy] h2 span {display:block;color:var(--gold);font-size:1.23em}
+#dialog[data-privacy] p {text-wrap:balance;line-height:1.36;font-size:clamp(15px,2vw,18px)}
+#dialog[data-privacy] .primary {display:flex;gap:.65em;max-width:380px;min-height:58px;font-size:clamp(22px,3vw,28px);margin:.84em auto .25em}
+#dialog[data-privacy] .primary:disabled {background:#263762;color:#adbedf;border-color:#4c659b;box-shadow:0 4px #050d28;text-shadow:none}
+.privateChoices {display:flex;gap:clamp(6px,1vw,12px);margin-top:clamp(14px,3dvh,22px)}
+.privateChoices button {
+  flex:1;min-width:0;position:relative;min-height:64px;border:2px solid #6785c5;border-radius:14px;
+  background:linear-gradient(#223c7e,#10265b);color:#e8f5ff;box-shadow:0 4px #050c2c,inset 0 2px #ffffff1f;
+  font:var(--head);font-size:clamp(21px,3vw,29px);text-transform:uppercase;
+}
+.privateChoices i {display:none;position:absolute;right:-4px;top:-8px;width:22px;padding:3px;border-radius:50%;color:#0a1a3f;background:#7bffdb}
+.privateChoices [aria-pressed=true] {color:#9bffde;border-color:#79ffda;background:#0b4956;box-shadow:0 4px #06242d,0 0 16px #5bffce45}
+.privateChoices [aria-pressed=true] i {display:block}
+#dialog:is([data-privacy=ready],[data-privacy=results]) .privacyLayout {display:block}
+#dialog:is([data-privacy=ready],[data-privacy=results]) .privacyPlay {padding-inline:clamp(14px,4vw,44px)}
+#dialog[data-privacy=ready] .privacyPanel {max-width:550px}
+.revealBall {position:static;width:clamp(76px,15dvh,138px);height:auto;margin:0 auto .85em;filter:drop-shadow(0 5px 0 #070b2dee)}
+#dialog[data-privacy=results] .privacyPanel {max-width:680px}
+#dialog[data-privacy=results] .privacyPlay {padding-block:clamp(18px,3.5dvh,32px)}
+#dialog[data-privacy=results] h2 {font-size:clamp(27px,4.5vw,40px)}
+#dialog[data-privacy=results] .revealBall {display:inline-block;vertical-align:middle;width:40px;margin:0 .6em 0 0;animation:tipOff .6s both}
+#dialog[data-privacy=results] .privacyLabel {display:inline-block;vertical-align:middle}
+.revealList {display:grid;gap:7px;list-style:none;padding:0;margin:18px 0 0;text-align:left}
+.revealRow {
+  --verdict:#82ffd0;
+  display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);
+  align-items:center;gap:10px;overflow-wrap:anywhere;padding:10px 14px 10px 8px;
+  border:1px solid #5573ad;border-left:5px solid var(--team);border-radius:13px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--team),#0c1b46 72%),#09183d 40%);
+  font-size:clamp(16px,2vw,19px);line-height:1.2;animation:scoreIn .26s ease-out both;
+}
+.revealRow.lost {--verdict:#ffad9c}
+.revealRow:nth-child(even) {animation-delay:.065s}
+.revealRow .resultAvatar {position:static;height:auto}
+.revealRow small {display:block;color:#bfd6ff;font-size:.81em;margin-top:3px}
+.resultPlay b {font:var(--head);font-size:1.26em;text-transform:uppercase;letter-spacing:.02em}
+.resultPlay small,.resultReward {color:var(--verdict)}
+.resultReward {font-size:.9em;text-align:right;text-wrap:balance}
+.revealRow:not(:has(.resultReward)) .resultPlay {grid-column:3/-1;text-align:right}
+@keyframes scoreIn {from {transform:translateX(-12px)}}
+@keyframes tipOff {
+  0% {transform:translate(-2em,-1em) rotate(-210deg);animation-timing-function:ease-in}
+  42% {transform:translate(-1em,.32em) rotate(-112deg);animation-timing-function:ease-out}
+  70% {transform:translate(-.42em,-.4em) rotate(-56deg);animation-timing-function:ease-in}
+  100% {transform:translate(0) rotate(0)}
+}
+#dialog[data-privacy=handoff] .privacyPlayer canvas {animation:scoreIn .23s ease-out}
+@media (max-width:660px) and (orientation:portrait) {
+  .privacyPanel {max-width:480px;border-radius:18px}
+  .privacyLayout {grid-template-columns:100%}
+  .privacyPlayer canvas {width:min(64vw,28dvh,230px)}
+  .privacyPlayer b {margin-bottom:0}
+  .privacyPlay {padding:20px 16px 26px}
+  #dialog[data-privacy=pick] .privacyPlayer canvas {width:min(45vw,19dvh)}
+  #dialog[data-privacy] h2 {font-size:clamp(28px,8.3vw,39px)}
+  #dialog[data-privacy] .primary {min-height:54px}
+  .privateChoices button {min-height:56px}
+}
+@media (max-width:520px) {
+  .revealRow {grid-template-columns:40px minmax(0,1fr) minmax(0,.9fr);gap:4px 8px;padding:7px}
+  .resultPlay {text-align:right}
+  .resultReward {grid-column:2/-1;text-align:left}
+  .privacyStripe {padding-inline:.6em;font-size:18px}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .privacyPlay {padding-block:14px 20px;padding-right:18px}
+  .privacyStripe {font-size:19px;padding-block:.32em}
+  #dialog[data-privacy] h2 {font-size:clamp(24px,4.5vw,32px)}
+  #dialog[data-privacy] p {font-size:14px;line-height:1.26}
+  #dialog[data-privacy] .primary,.privateChoices button {min-height:48px;font-size:21px}
+  #dialog[data-privacy] .primary {margin-top:14px}
+  .privateChoices {margin-top:12px}
+  .privacyPlayer b {font-size:15px}
+}
