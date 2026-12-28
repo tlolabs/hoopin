@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { projection } from '../src/projection.js'
 import { shotLayout, shotResult } from '../src/shot.js'
-import { COLS, START, FINISH, SHOT } from '../src/board.js'
+import { COLS, START, FINISH, SHOT, SHOTS } from '../src/board.js'
 import { newGame } from '../src/game.js'
 
 const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8')
@@ -376,8 +376,9 @@ test('Players responds during a dice roll and returns to the same roll after Can
   assert.equal(by('action').textContent,(a+b)+' moves left')
 })
 
-test('a digital orange draw survives reload and yellow still uses the physical deck',t=>{
-  const {by,state,rollPair,tap,startGame}=load(t,undefined,390,844)
+test('an orange draw survives reload and a fresh yellow adds Heat without a dialog',t=>{
+  const {by,state,rollPair,tap,startGame,setRoll}=load(t,undefined,390,844)
+  setRoll() // Keep the three stars away from Start.
   startGame()
   rollPair(1,1)
   tap(START-3*COLS)
@@ -397,11 +398,152 @@ test('a digital orange draw survives reload and yellow still uses the physical d
   resumed.rollPair(1,1)
   resumed.key('ArrowUp')
   resumed.key('ArrowUp')
-  assert.equal(resumed.by('dialogTitle').textContent,'Yellow card')
+  assert.equal(resumed.by('dialog').open,false)
+  assert.equal(resumed.state().game.players[1].heat,1)
+  assert.match(resumed.by('hint').textContent,/\+1 Heat/)
+  assert.equal(resumed.by('heat').querySelectorAll('.lit').length,1)
   assert.equal(resumed.state().game.players[1].red,false)
 })
 
+test('the Heat Meter redeems a reroll and extra moves from the board without double-spending',t=>{
+  const game=newGame()
+  game.players[0].heat=3
+  const {by,state,rollPair,setRoll}=load(t,{game},390,844)
+  rollPair(1,2)
+  assert.match(by('heat').getAttribute('aria-label'),/3 of 5/)
+  by('heat').click()
+  const reward=id=>by('dialogBody').querySelector('[data-reward="'+id+'"]')
+  assert.equal(reward('mvp').disabled,true)
+  const reroll=reward('reroll')
+  reroll.click()
+  reroll.click()
+  assert.equal(state().game.players[0].heat,1)
+  assert.equal(state().game.players[0].powers.reroll,1)
+  assert.equal(by('heat').querySelectorAll('.lit').length,1)
+  setRoll(3,4)
+  by('dialogBody').querySelector('[data-power="reroll"]').click()
+  assert.equal(by('action').textContent,'7 moves left')
+  by('heat').click()
+  reward('moves').click()
+  assert.equal(by('dialog').open,false)
+  assert.equal(by('action').textContent,'9 moves left')
+  assert.equal(state().game.players[0].heat,0)
+  const saved=load(t,state())
+  assert.equal(saved.by('action').textContent,'9 moves left')
+  assert.equal(saved.by('heat').querySelectorAll('.lit').length,0)
+})
+
+test('Heat can block a red draw while keeping that tile deactivated',t=>{
+  const game=newGame()
+  game.players[0].heat=5
+  const play=redLanding(t,20,game)
+  play.by('heatShield').click()
+  const saved=play.state().game
+  assert.equal(saved.active,1)
+  assert.equal(saved.players[0].heat,1)
+  assert.equal(saved.players[0].red,true)
+  assert.equal(saved.players[0].powers.shield,0)
+  assert.deepEqual(saved.spent,[START-COLS])
+})
+
+test('a Golden Square stays spent across a reload and a full round until a new match',t=>{
+  const game=newGame()
+  game.golden=[0,1,START+2]
+  const play=load(t,{game},390,844)
+  play.rollPair(1,1)
+  play.key('ArrowRight')
+  play.key('ArrowRight')
+  assert.equal(play.by('dialogTitle').textContent,'Golden Touch')
+  assert.match(play.by('dialogBody').textContent,/Golden Square.*Saved in Power-ups/)
+  const saved=play.state()
+  assert.equal(saved.game.players[0].powers.touch,1)
+  assert.deepEqual(saved.game.spent,[START+2])
+  assert.deepEqual(saved.game.golden,[0,1])
+  const next=load(t,saved)
+  assert.deepEqual(next.state(),saved)
+  next.by('resolve').click()
+  assert.equal(next.state().game.players[0].powers.touch,1)
+  assert.equal(next.state().game.active,1)
+  assert.deepEqual(next.state().game.golden,[0,1])
+  passTurn(next)
+  assert.equal(next.state().game.round,2)
+  assert.deepEqual(next.state().game.golden,[0,1])
+  assert.deepEqual(next.state().game.spent,[START+2])
+  next.by('setup').click()
+  next.startGame()
+  assert.equal(next.state().game.golden.length,3)
+  assert.deepEqual(next.state().game.spent,[])
+})
+
+test('Move instead returns to the court and a new 3PT spot can use Golden Touch',t=>{
+  const game=newGame()
+  game.players[0].cell=SHOT
+  game.players[0].powers.touch=1
+  game.phase='shoot'
+  const play=load(t,{game},390,844)
+  play.by('moveInstead').click()
+  assert.equal(play.by('shooter').hidden,true)
+  assert.equal(play.state().game.phase,'roll')
+  play.rollPair(1,2)
+  play.key('q')
+  play.key('ArrowLeft')
+  play.key('ArrowLeft')
+  assert.equal(play.state().game.players[0].cell,SHOTS[1])
+  assert.equal(play.by('shooter').querySelector('h2').textContent,'Left wing')
+  assert.equal(play.by('moveInstead').hidden,true)
+  assert.equal(play.by('shotPowers').hidden,false)
+  play.by('shotPowers').click()
+  play.by('dialogBody').querySelector('[data-power="touch"]').click()
+  assert.match(play.by('attempts').textContent,/Golden Touch/)
+  play.drag(.7)
+  play.by('moveInstead').click()
+  assert.equal(play.state().game.players[0].makes,2)
+  assert.equal(play.state().game.players[0].goldenTouch,false)
+  assert.equal(play.state().game.phase,'shoot')
+  assert.deepEqual(play.state().game.shots,[true])
+})
+
+test('Courtside Pass labels occupied destinations and swaps in the built game',t=>{
+  const game=newGame()
+  game.players[0].cell=START+1
+  game.players[0].powers.pass=1
+  Object.assign(game.players[1],{cell:SHOTS[0],name:'A <3'})
+  const {by,state}=load(t,{game})
+  by('powers').click()
+  by('dialogBody').querySelector('[data-power="pass"]').click()
+  const destinations=by('dialogBody').querySelectorAll('.options button')
+  assert.equal(destinations.length,5)
+  assert.equal(destinations[0].textContent,'Left corner · Swap with A <3')
+  destinations[0].click()
+  assert.deepEqual(state().game.players.map(p=>p.cell),[SHOTS[0],START+1])
+  assert.equal(by('shooter').hidden,false)
+  assert.equal(by('moveInstead').hidden,true)
+})
+
+test('Power-ups can clean a penalty, claim a credit and choose an exact move budget',t=>{
+  const game=newGame()
+  Object.assign(game.players[0].powers,{clean:1,ticket:1,perfect:1})
+  game.players[0].sprained=true
+  const {by,state}=load(t,{game})
+  function power(id) {
+    by('powers').click()
+    by('dialogBody').querySelector('[data-power="'+id+'"]').click()
+  }
+  power('clean')
+  assert.equal(state().game.players[0].sprained,false)
+  power('ticket')
+  by('dialogBody').querySelector('.options button').click()
+  assert.equal(state().game.players[0].red,true)
+  power('perfect')
+  const options=by('dialogBody').querySelectorAll('.options button')
+  assert.equal(options.length,12)
+  options[11].click()
+  assert.equal(by('action').textContent,'12 moves left')
+  assert.equal(state().game.players[0].powers.perfect,0)
+})
+
 function redLanding(t,draw,game=newGame()) {
+  game.golden=[0,1,2] // Keep the yellow landings after these penalties ordinary.
   const play=load(t,{game},390,844)
   play.rollPair(1,1,draw)
   play.key('ArrowRight')
@@ -493,7 +635,9 @@ test('an opponent gets a named handoff before moving the active player’s piece
   assert.equal(resumed.by('dialogTitle').textContent,'Pass to Max <3')
   resumed.by('takeControl').click()
   resumed.key('ArrowRight')
-  assert.equal(resumed.by('dialogTitle').textContent,'Yellow card')
+  assert.equal(resumed.by('dialog').open,false)
+  assert.equal(resumed.state().game.players[0].heat,1)
+  assert.equal(resumed.state().game.players[1].heat,0)
 })
 
 test('all three dice roll on screen and one tied minimum counts after a reload',t=>{
@@ -515,7 +659,7 @@ test('all three dice roll on screen and one tied minimum counts after a reload',
     assert.match(by('dice').getAttribute('aria-label'),/6, 1, 1.*lowest die counts, 1/)
   }
   play.key('ArrowRight')
-  play.by('resolve').click()
+  play.by('action').click()
   assert.equal(play.by('dice').children.length,2)
 })
 
@@ -599,14 +743,16 @@ test('legacy saves use the short guide and keyboard assists can be switched with
   assert.deepEqual(resumed.state().game.shots,[])
 })
 
-test('touch release counts exactly once, supports misses and automatically resumes on a later turn',t=>{
-  const {by,state,rollPair,key,drag,tick,startGame}=load(t,undefined,390,844)
+test('touch release counts exactly once, supports misses and offers another shot or a move next turn',t=>{
+  const {by,state,rollPair,key,drag,tick,startGame,setRoll}=load(t,undefined,390,844)
+  setRoll()
   startGame()
   rollPair(5,5)
   for(let i=0;i<8;i++) key('ArrowUp')
   assert.equal(by('action').textContent,'Shoot now')
   by('action').click()
   assert.equal(by('shooter').hidden,false)
+  assert.equal(by('moveInstead').hidden,true)
   drag(.01)
   assert.deepEqual(state().game.shots,[])
   drag(.70)
@@ -624,8 +770,9 @@ test('touch release counts exactly once, supports misses and automatically resum
   rollPair(1,1)
   key('ArrowUp')
   key('ArrowRight')
-  by('resolve').click()
+  by('action').click()
   assert.equal(state().game.phase,'shoot')
+  assert.equal(by('moveInstead').hidden,false)
   assert.equal(by('attempts').textContent,'Attempt 1 of 2')
   assert.equal(state().game.players[0].makes,1)
   key(' ')
@@ -633,6 +780,7 @@ test('touch release counts exactly once, supports misses and automatically resum
   key(' ')
   tick(4400)
   assert.equal(state().game.players[0].makes,2)
+  assert.equal(by('moveInstead').hidden,true)
 })
 
 test('an unlocked finish stops early, and a rematch keeps the picks but resets goals and board',t=>{
@@ -650,6 +798,27 @@ test('an unlocked finish stops early, and a rematch keeps the picks but resets g
   assert.equal(state().game.players[0].cell,START)
   assert.equal(state().game.players[0].makes,0)
   assert.equal(state().game.players[0].orange,false)
+})
+
+test('starting a new lineup immediately repaints card spaces without resizing the window',t=>{
+  const width=1440,height=900
+  const {by,choose,startGame,setRoll,state}=load(t,undefined,width,height)
+  const view=projection(width,height)
+  const ctx=by('scene').getContext('2d')
+  const green=cell=>{
+    const [x,y]=view.project(cell%COLS+.2,Math.floor(cell/COLS)+.38)
+    return ctx.getImageData(Math.floor(x),Math.floor(y),1,1).data[1]
+  }
+  for (const count of [10,2,5]) {
+    if (by('picker').hidden) by('setup').click()
+    choose('playerCount',count)
+    choose('teamCount',1)
+    setRoll()
+    startGame()
+    assert.equal(state().game.players.length,count)
+    assert.equal(green(81)<85,count===10,'red at full capacity')
+    assert.equal(green(68)<170,count>=5,'orange from five players')
+  }
 })
 
 test('a good landing plays the embedded cheer, and muting stops it without losing the turn',async t=>{
@@ -680,9 +849,8 @@ test('a good landing plays the embedded cheer, and muting stops it without losin
   by('resolve').click()
   by('sound').click()
   assert.deepEqual(events,[bytes,'cheer','stop'])
-  rollPair(1,1)
-  key('ArrowUp')
-  key('z')
+  rollPair(2,2)
+  for(let i=0;i<4;i++) key('ArrowUp')
   assert.equal(state().game.players[1].orange,true)
   assert.deepEqual(events,[bytes,'cheer','stop'])
 })
@@ -739,10 +907,11 @@ test('slot ten retains its name and uniform after temporarily shrinking the line
 })
 
 test('ten independent players each get a turn before the next round',t=>{
-  const {by,state,choose,startGame,rollPair,key}=load(t)
+  const {by,state,choose,startGame,rollPair,key,setRoll}=load(t)
   assert.deepEqual(Array.from(by('playerCount').options,o=>o.value),['2','3','4','5','6','7','8','9','10'])
   choose('playerCount',10)
   assert.equal(by('teamCount').value,'0')
+  setRoll()
   startGame()
   assert.equal(state().game.teamCount,0)
   assert.ok(state().game.players.every(p=>p.team===0))
@@ -759,8 +928,9 @@ test('ten independent players each get a turn before the next round',t=>{
     assert.equal(by('playerTurn').textContent,game.players[i].name+'’s turn')
     rollPair(1,1)
     routes[i].forEach(key)
-    assert.equal(by('dialogTitle').textContent,'Yellow card')
-    by('resolve').click()
+    assert.equal(state().game.players[i].heat,1)
+    assert.equal(by('action').textContent,'End turn')
+    by('action').click()
   }
   assert.equal(state().game.round,2)
   assert.equal(state().game.active,0)
@@ -1035,13 +1205,15 @@ test('a banked three completes the extra shooting goal and unlocks movement',t=>
   assert.equal(play.state().game.players[0].makes,4)
 })
 
-test('both complete deck guides are available without spending the turn',t=>{
+test('all three complete deck guides are available without spending the turn',t=>{
   const {by,state}=load(t,{game:newGame()})
   const before=state()
   by('help').click()
   assert.match(by('dialogBody').textContent,/Privacy Mode.*Lock In.*Reveal Results/)
   const titles=color=>Array.from(by('dialogBody').querySelectorAll('.deck.'+color+' h3'),h=>h.textContent)
   const red=titles('red'),orange=titles('orange')
+  assert.equal(titles('yellow').length,6)
+  assert.equal(titles('yellow').at(-1),'6. Golden Ticket')
   assert.equal(red.length,21)
   assert.equal(red.at(-1),'21. Double Overtime')
   assert.equal(orange.length,40)

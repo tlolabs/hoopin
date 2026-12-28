@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOARD, COLS, FINISH, SHOT, START, TARGET } from '../src/board.js'
+import { boardFor, COLS, FINISH, SHOT, START, TARGET } from '../src/board.js'
 import { beginChallengeShot, current, isMatch, newGame, nextTurn, roll, shoot, step, teamProgress } from '../src/game.js'
 import { choose } from '../src/orange.js'
 
@@ -143,7 +143,7 @@ test('two finishers sit out on wrap and the last teammate can win with a fourth 
 test('the final red or orange landing still requires card confirmation before team victory', () => {
   for (const color of ['red','orange']) {
     const g = waitingForLastPlayer()
-    land(g, BOARD.indexOf(color), {...ready, [color]:false})
+    land(g, boardFor(g.players.length).indexOf(color), {...ready, [color]:false})
     assert.equal(current(g)[color], true)
     assert.equal(g.phase, 'card')
     const resumed = roundTrip(g)
@@ -172,7 +172,7 @@ test('a shootout qualifying both teams preserves the acting team’s win on relo
   for (const p of g.players.slice(2)) Object.assign(p, ready, {cell:FINISH, finished:true})
   Object.assign(g.players[0], ready, {makes:TARGET-1})
   g.active = 1
-  land(g, BOARD.indexOf('orange'), {...ready, orange:false}, 9.5 / 40)
+  land(g, boardFor(g.players.length).indexOf('orange'), {...ready, orange:false}, 9.5 / 40)
   assert.equal(g.challenge.id, 10)
   assert.ok(choose(g, 0))
   for (const made of [false,false,false,true,true,true]) {
@@ -190,7 +190,7 @@ test('a shootout qualifying both teams preserves the acting team’s win on relo
 
 test('a red card revoking the last goal prevents a premature team victory', () => {
   const g = waitingForLastPlayer()
-  land(g, BOARD.indexOf('red'), {...ready, red:false}, 13.5 / 21)
+  land(g, boardFor(g.players.length).indexOf('red'), {...ready, red:false}, 13.5 / 21)
   assert.equal(g.penalty, 'overturned')
   assert.ok(teamProgress(g).won)
   assert.ok(nextTurn(g))

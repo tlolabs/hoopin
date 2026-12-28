@@ -1,5 +1,5 @@
-// Row zero is the far baseline. The sideline lanes keep the arc playable
-// even when every shooting station is occupied.
+// Original court, used for geometry and reading pre-scaling saves. Match
+// colors come from boardFor(). Row zero is the far baseline.
 const rows = [
   '...O.F.....',
   '.S...O..OS.',
@@ -11,15 +11,35 @@ const rows = [
   '....R.O..O.',
   '.O...O.R...',
   '...O....O..',
-  '..R...O...O',
+  '..R...O.R.O',
   'O.O..R..O..',
   '....OA.....',
 ]
 export const COLS = rows[0].length
 export const ROWS = rows.length
-export const BOARD = [...rows.join('')].map(c => ({
+export const BOARD = Object.freeze([...rows.join('')].map(c => ({
   '.': 'yellow', R: 'red', O: 'orange', S: 'shot', A: 'start', F: 'finish',
-})[c])
+})[c]))
+
+// Each row adds one player's spaces [red, orange, orange]. Use existing
+// card positions across both halves so no saved Golden Square changes color.
+const additions = [
+  [126,116,45], [58,93,19], [29,136,83], [112,89,25], [74,107,68],
+  [23,51,123], [95,129,86], [38,66,102], [118,48,16], [81,76,31],
+]
+const layouts = []
+const floor = BOARD.map(kind=>kind==='red' || kind==='orange' ? 'yellow' : kind)
+for (const [red,first,second] of additions) {
+  floor[red]='red'
+  floor[first]=floor[second]='orange'
+  layouts.push(Object.freeze(floor.slice()))
+}
+
+export function boardFor(count) {
+  if (!Number.isInteger(count) || count<2 || count>layouts.length) throw new RangeError('Choose 2 to 10 players')
+  return layouts[count-1]
+}
+
 export const START = BOARD.indexOf('start')
 export const FINISH = BOARD.indexOf('finish')
 export const SHOT = 4 * COLS + 5

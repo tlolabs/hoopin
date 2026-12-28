@@ -4,8 +4,8 @@ import {START,COLS} from '../src/board.js'
 import {beginChallengeShot,current,isMatch,newGame,nextTurn,roll,shoot,step} from '../src/game.js'
 import {orangeCards,startChallenge,challengeView,choose,validChallenge} from '../src/orange.js'
 
-const orange=START-1
-const trail=[START,START+1,START-COLS+1,START-COLS,START-COLS-1]
+const orange=START-2*COLS+1
+const trail=[START,START+1,START-COLS+1,START-COLS,START-2*COLS]
 const miss={made:false}, swish={made:true,swish:true}, bank={made:true,banked:true}
 const dice=(...faces)=>()=>((faces.shift()??1)-.5)/6
 function setup(id,random=dice(),init=()=>{}) {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOARD, COLS, ROWS, START, SHOT, SHOTS, FINISH, TARGET, neighbors, row } from '../src/board.js'
+import { BOARD, boardFor, COLS, ROWS, START, SHOT, SHOTS, FINISH, TARGET, neighbors, row } from '../src/board.js'
 import {
   newGame, current, roll, step, remaining, canShoot, stopToShoot, shoot,
   nextTurn, unlocked, isMatch, shootingSpot, legalMoves,
@@ -25,7 +25,7 @@ function walk(g, ...directions) {
     const before = remaining(g)
     // Draw Ankle Breaker on red, Double or Nothing on orange.
     const to = current(g).cell + d
-    assert.ok(step(g, to, () => 4.5 / (BOARD[to] === 'red' ? 21 : 40)))
+    assert.ok(step(g, to, () => 4.5 / (boardFor(g.players.length)[to] === 'red' ? 21 : 40)))
     assert.equal(remaining(g), before - 1)
   }
 }
@@ -38,23 +38,35 @@ function takeTwoMoves(g) {
   assert.ok(g.challenge.done)
 }
 
-test('the court has opposing baselines, five surrounded shooting spots and more yellow than orange than red', () => {
-  const count = color => BOARD.filter(c => c === color).length
-  assert.equal(BOARD.length, ROWS * COLS)
+test('lineups of 2–10 scale card spaces without moving the baselines or five shooting spots', () => {
   assert.equal(COLS, 11)
   assert.equal(ROWS, 13)
-  for (const label of ['start', 'finish']) assert.equal(count(label), 1)
-  assert.equal(count('shot'), 5)
+  for (let n=2;n<=10;n++) {
+    const board=boardFor(n)
+    const count=color=>board.filter(kind=>kind===color).length
+    assert.equal(board.length,ROWS*COLS)
+    assert.equal(count('red'),n)
+    assert.equal(count('orange'),2*n)
+    assert.equal(count('yellow'),ROWS*COLS-7-3*n)
+    assert.equal(board[START],'start')
+    assert.equal(board[FINISH],'finish')
+    assert.equal(count('shot'),5)
+    assert.ok(SHOTS.every(spot=>board[spot]==='shot'))
+    assert.ok(Object.isFrozen(board))
+    board.forEach((kind,i)=>{
+      if (kind!=='yellow') assert.equal(kind,BOARD[i], 'retain original card positions')
+    })
+    if (n>2) boardFor(n-1).forEach((kind,i)=>{
+      if (kind!=='yellow') assert.equal(board[i],kind)
+    })
+  }
   assert.equal(new Set(SHOTS).size, 5)
   assert.equal(SHOTS[2], SHOT)
   for (const spot of SHOTS) {
-    assert.equal(BOARD[spot], 'shot')
     assert.equal(neighbors(spot).length, 8)
   }
   assert.equal(row(START), ROWS - 1)
   assert.equal(row(FINISH), 0)
-  assert.ok(count('yellow') > BOARD.length / 2)
-  assert.ok(count('orange') > count('red') && count('red') > 0)
   assert.equal(TARGET, 4)
 })
 
@@ -100,10 +112,10 @@ test('2–10 players take turns in order, retaining separate positions and objec
   for (const n of [1, 11, 2.5, '10', NaN]) assert.throws(() => newGame(n), RangeError)
   // Ten paths fan out from the entrance to distinct orange spaces.
   const paths = [
-    [north,north,north,north], [northWest,northWest,northWest,northWest],
-    [northEast,northEast,northEast,northEast,north], [northEast,northEast,northEast],
-    [northWest,northWest,north], [east,east,east,northEast,northEast],
-    [north,northEast], [east,east,northEast], [-east,-east,northWest], [north,COLS-1],
+    [north,north,north,north], [north,northEast], [north,COLS-1],
+    [northWest,northWest,northWest,northWest], [northEast,northEast,northEast],
+    [northWest,-east,-east], [east,east,northEast], [north,northWest,northWest],
+    [northEast,northEast,north,northEast,northEast], [north,north,north,northEast,north],
   ]
   for (let n=2;n<=10;n++) {
     const g = newGame(n)
@@ -154,7 +166,7 @@ test('each move covers one adjacent space including diagonals, without wrapping 
     const g = newGame()
     rollPair(g, 2, 3)
     walk(g, north, north)
-    for (const invalid of [middle, middle + 2, middle + 2 * north, -1, BOARD.length]) {
+    for (const invalid of [middle, middle + 2, middle + 2 * north, -1, ROWS*COLS]) {
       assert.equal(step(g, invalid), false)
     }
     assert.equal(remaining(g), 3)
@@ -163,8 +175,8 @@ test('each move covers one adjacent space including diagonals, without wrapping 
   }
 })
 
-test('crossing red, orange and the shot spot does nothing, and yellow pauses for a physical card', () => {
-  const g = newGame()
+test('crossing red, orange and the shot spot does nothing, and yellow grants Heat', () => {
+  const g = newGame(2,0,undefined,()=>0)
   rollPair(g, 5, 5)
   for (let i = 0; i < 9; i++) {
     walk(g, north)
@@ -177,8 +189,10 @@ test('crossing red, orange and the shot spot does nothing, and yellow pauses for
   walk(g, north)
   assert.equal(current(g).orange, false)
   assert.equal(current(g).red, false)
-  assert.equal(BOARD[current(g).cell], 'yellow')
-  assert.equal(g.phase, 'card')
+  assert.equal(boardFor(g.players.length)[current(g).cell], 'yellow')
+  assert.equal(g.phase, 'end')
+  assert.equal(current(g).heat,1)
+  assert.deepEqual(g.spent,[current(g).cell])
   assert.equal(step(g, current(g).cell + north), false)
   assert.equal(roll(g), false)
   assert.ok(nextTurn(g))
@@ -186,14 +200,14 @@ test('crossing red, orange and the shot spot does nothing, and yellow pauses for
 
 test('the finish stays locked if either card color or the fourth make is missing', () => {
   for (const missing of [{ red: false }, { orange: false }, { makes: 3 }]) {
-    const g = newGame()
+    const g = newGame(2,0,undefined,()=>0)
     Object.assign(current(g), { cell: FINISH + 2 * COLS, orange: true, red: true, makes: 4, ...missing })
     assert.equal(unlocked(current(g)), false)
     rollPair(g, 1, 2)
     walk(g, north, north)
     assert.equal(g.phase, 'move')
     walk(g, east)
-    assert.equal(g.phase, 'card')
+    assert.equal(g.phase, 'end')
     assert.ok(nextTurn(g))
     rollPair(g, 6, 6)
     walk(g, ...Array(12).fill(north))
@@ -203,12 +217,12 @@ test('the finish stays locked if either card color or the fourth make is missing
 })
 
 test('two players race to victory while occupying separate shooting spots across several turns', () => {
-  const g = newGame()
+  const g = newGame(2,0,undefined,()=>0)
   function pass(phase) {
     assert.equal(g.phase, phase)
     assert.ok(isMatch(JSON.parse(JSON.stringify(g))))
     if (g.challenge) takeTwoMoves(g)
-    assert.ok(nextTurn(g))
+    assert.ok(nextTurn(g,[],false,()=>0))
     assert.deepEqual(g.shots, [])
   }
   function attempts(first, second) {
@@ -231,7 +245,7 @@ test('two players race to victory while occupying separate shooting spots across
       rollPair(g, 1, 1)
       if (g.modifier) walk(g, east, -east)
       walk(g, north, north)
-      pass('card')
+      pass('end')
     }
   }
 

@@ -1,6 +1,8 @@
-import { BOARD, FINISH, START, spotNames } from './board.js'
-import { current, canShoot, remaining, unlocked, teamProgress, FINISHERS, movePicker, opponent, canUse, wildOptions, shooter, shootingSpot, dieCount } from './game.js'
+import { boardFor, FINISH, START, SHOTS, spotNames } from './board.js'
+import { current, canShoot, canMoveInstead, remaining, unlocked, teamProgress, FINISHERS, movePicker, opponent, canUse, wildOptions, ticketOptions, shooter, shootingSpot, dieCount } from './game.js'
 import { activePenalties, goals, powerNames, colorCount, needsShots, redCards } from './effects.js'
+import { refreshHeat } from './heat-meter.js'
+import { goldenCards, heatRewards, MAX_HEAT } from './rewards.js'
 import { challengeView, orangeCards } from './orange.js'
 import { COLORS, teamColor } from './looks.js'
 import { portrait } from './portraits.js'
@@ -48,7 +50,7 @@ function scoreboard(g) {
     portrait(el.querySelector('canvas'),p.look,i)
     el.querySelector('.name').textContent=p.name
     el.title='Open Player Select for '+p.name+' · '+teamLabel(p)+shootingScore(p)+' threes · Orange '+colorScore(p,'orange')+
-      ' · Red '+colorScore(p,'red')+(p.finished?' · Finished':'')
+      ' · Red '+colorScore(p,'red')+' · Heat '+p.heat+'/'+MAX_HEAT+(p.finished?' · Finished':'')
     el.setAttribute('aria-label',el.title)
     return el
   }))
@@ -99,6 +101,11 @@ export function refresh(g,settings) {
   $('view').title=settings.overhead?'Baseline view':'High view'
   scoreboard(g)
   const won=g.phase==='won'
+  refreshHeat(p)
+  $('heat').disabled=p.finished || won
+  $('shotTools').hidden=!shooting || !!g.challenge
+  $('moveInstead').hidden=!canMoveInstead(g)
+  $('shotPowers').hidden=!canUse(g,'touch') && !canUse(g,'clean') && !canUse(g,'ticket')
   $('round').textContent=(won?'':teamLabel(p))+'Round '+g.round
   $('playerTurn').textContent=won?winner(p):p.name+'’s turn'
   const rolled=g.dice[0]>0
@@ -120,13 +127,15 @@ export function refresh(g,settings) {
   if (moving) {
     action.textContent=canStop?'Shoot now':text
     hint=canStop?'Or keep moving · '+text: p.cell===FINISH ? 'Finish locked. Keep moving.' : 'Tap a highlighted space or swipe one step'
-    $('access').textContent=p.name+', '+text+'. On '+BOARD[p.cell]+'.'
+    const kind=g.golden.includes(p.cell)?'Golden Square':(g.spent.includes(p.cell)?'used ':'')+boardFor(g.players.length)[p.cell]
+    $('access').textContent=p.name+', '+text+'. On '+kind+'.'
   } else if (g.phase==='end') {
     action.textContent='End turn'
     if (g.reason) hint=g.reason
     else if (canUse(g,'rebound') || (g.shots.length===2 && needsShots(p) && p.powers.mvp)) hint='Use a power-up for a third shot'
+    else if (g.shots.length===2 && needsShots(p) && p.heat>=3) hint='Spend 3 Heat for a third shot'
     else if (p.finished) hint='You finished! Sit out the rest of the game.'
-    else if (g.shots.length) hint=!needsShots(p)?'Shooting complete! Move next turn.':'You’ll shoot again next turn.'
+    else if (g.shots.length) hint=!needsShots(p)?'Shooting complete! Move next turn.':'Shoot here or move next turn.'
     else if (p.cell===FINISH) hint='Finish locked. Complete your goals first.'
     else hint='No card on this space'
     $('access').textContent=p.name+'. '+hint
@@ -136,8 +145,10 @@ export function refresh(g,settings) {
     $('shooter').querySelector('.shotTitle h2').textContent=spotNames[shootingSpot(g)]
     $('attempts').textContent=(g.challenge?'Challenge shot':'Attempt '+(g.shots.length+1)+' of '+(g.rebound?3:2))+
       (blind?' · Guides off':settings.easy?' · Easy mode':'')+
+      (!g.challenge && p.goldenTouch?' · Golden Touch ×2':'')+
       (!g.challenge && (p.pressure || p.glass)?' · '+[p.pressure && 'Two in a row',p.glass && 'Bank shot'].filter(Boolean).join(' + '):'')
-    $('access').textContent=who.name+', '+spotNames[shootingSpot(g)]+', '+$('attempts').textContent
+    $('access').textContent=who.name+', '+spotNames[shootingSpot(g)]+', '+$('attempts').textContent+
+      (canMoveInstead(g)?'. Shoot here or choose Move instead.':'')
     aimStatus(null,{easy:settings.easy && !blind,blind})
   } else {
     action.textContent=g.phase==='won'?'Results':g.phase==='card'?'Show card':'Roll dice'
@@ -252,11 +263,12 @@ export function showCard(g,actions) {
   const view=c && challengeView(g)
   if (view?.privacy) return showPrivacy(g,view,actions)
   const red=redCards.find(card=>card.id===g.penalty)
-  const color=c?'orange':red?'red':'yellow'
-  const mark=c?'bolt':red?'alert':'ball'
-  const number=c?c.id:red?redCards.indexOf(red)+1:0
-  const title=c?orangeCards[c.id-1].name:red?red.name:'Yellow card'
-  const label=c?'Orange challenge':red?'Red penalty':'Physical card'
+  const gold=goldenCards.find(card=>card.id===g.goldenCard)
+  const color=c?'orange':red?'red':'golden yellow'
+  const mark=c?'bolt':red?'alert':'star'
+  const number=c?c.id:red?redCards.indexOf(red)+1:goldenCards.indexOf(gold)+1
+  const title=c?orangeCards[c.id-1].name:red?red.name:gold.name
+  const label=c?'Orange challenge':red?'Red penalty':'Golden Square'
   const final=p.team && teamProgress(g).won
   show('<div class="deal '+color+'"><div class="stripe"><i>'+icon(mark)+'</i>'+
     '<b>'+label+'</b><span>'+(number?'#'+String(number).padStart(2,'0'):'')+'</span></div>'+
@@ -286,10 +298,12 @@ export function showCard(g,actions) {
     addText(panel,'p',red.id==='opponent' ? opponent(g).name+' picks your moves for the next two turns. You take your own shots.' : red.description)
     if (canUse(g,'shield')) addButton(panel,'Block with shield',actions.shield,'choice shield').id='shield'
     else if (canUse(g,'mvp')) addButton(panel,'Trade MVP for a shield',actions.wild,'choice shield').id='wildShield'
+    if (p.heat>=4) addButton(panel,'Spend 4 Heat to block',actions.heatShield,'choice shield').id='heatShield'
     addButton(panel,red.id==='flagrant'?'Draw two penalties':'Apply penalty',actions.done,'primary').id='resolve'
   } else {
-    addText(panel,'p','Draw a physical yellow card. Follow its instructions before passing the turn.')
-    addButton(panel,'Card done · End turn',actions.done,'primary').id='resolve'
+    addText(panel,'p',gold.description)
+    addText(panel,'p',gold.instant?'Heat Meter full · 5/5':'Saved in Power-ups','outcome')
+    addButton(panel,final?'See results':'End turn',actions.done,'primary').id='resolve'
   }
   focusFirst()
 }
@@ -302,6 +316,26 @@ const powerHelp={
   rebound:'Take one more attempt after your two regular shots.',
   bank:'Stop after at least one step. Add unused moves to your next roll.',
   mvp:'Choose one saved power to receive.',
+  ...Object.fromEntries(goldenCards.map(card=>[card.id,card.description])),
+}
+
+export function heatShop(g,redeem) {
+  const p=current(g)
+  show('<div class="eyebrow"></div><h2 id="dialogTitle">Heat Meter</h2>'+
+    '<p>Land on a fresh yellow square to earn a flame. Tap a reward to spend your Heat.</p><div class="heatShop"></div>')
+  body.querySelector('.eyebrow').textContent=p.name+' · '+p.heat+'/'+MAX_HEAT+' flames'
+  const list=body.querySelector('.heatShop')
+  for (const {id,cost,name} of heatRewards) {
+    const button=addButton(list,'',()=>redeem(id))
+    button.dataset.reward=id
+    button.disabled=p.heat<cost
+    const price=addText(button,'b',String(cost))
+    price.insertAdjacentHTML('beforeend',icon('flame'))
+    price.setAttribute('aria-label',plural(cost,'flame'))
+    const copy=addText(button,'div',name)
+    addText(copy,'small',id==='moves' ? (g.phase==='move'?'Add to this move.':'Add to your next roll.') : powerHelp[id])
+  }
+  addButton(body,'Back to game',dismiss,'primary')
 }
 
 function powerChoices(title,items,callback) {
@@ -316,11 +350,22 @@ export function inventory(g,use) {
   show('<div class="eyebrow"></div><h2 id="dialogTitle">Power-ups</h2><div class="inventory"></div>')
   body.querySelector('.eyebrow').textContent=p.name
   const list=body.querySelector('.inventory')
+  if (p.goldenTouch) addText(list,'b','Golden Touch active · Next regular make counts twice')
   for (const [id,name] of Object.entries(powerNames)) {
     if (!p.powers[id]) continue
     const button=addButton(list,name+' ×'+p.powers[id],()=>{
       if (id==='mvp') powerChoices('Redeem MVP',wildOptions.map(value=>({value,label:powerNames[value]})),value=>use(id,value))
-      else if (id==='change') {
+      else if (id==='ticket') {
+        powerChoices('Choose a credit',ticketOptions(p).map(value=>({value,label:value==='red'?'Red':'Orange'})),value=>use(id,value))
+      } else if (id==='perfect') {
+        powerChoices('Choose your moves',Array.from({length:12},(_,i)=>({value:i+1,label:String(i+1)})),value=>use(id,value))
+      } else if (id==='pass') {
+        const spots=SHOTS.map((value,i)=>{
+          const other=g.players.find(q=>q.cell===value)
+          return {value,label:spotNames[i]+(other?' · Swap with '+other.name:'')}
+        }).filter(spot=>spot.value!==p.cell)
+        powerChoices('Choose a 3PT spot',spots,value=>use(id,value))
+      } else if (id==='change') {
         const change=index=>powerChoices('Choose a face',[1,2,3,4,5,6].map(value=>({value,label:String(value)})),face=>use(id,{index,face}))
         if (g.dice.length===1) change(0)
         else powerChoices('Change which die?',g.dice.map((n,value)=>({value,label:'Die '+(value+1)+' · '+n})),change)
@@ -330,7 +375,7 @@ export function inventory(g,use) {
     button.disabled=!canUse(g,id)
     addText(button,'small',powerHelp[id])
   }
-  if (!list.children.length) addText(list,'p','Earn power-ups by playing orange challenges.')
+  if (!list.children.length) addText(list,'p','Earn powers from Golden Squares and orange challenges, or spend Heat.')
   if (p.bonus) addText(list,'p',bonus(p.bonus)+' on your next roll.','prompt')
   const penalties=activePenalties(p)
   if (penalties.length) {
@@ -376,7 +421,7 @@ export function standings(g) {
       if(p===current(g)) row.className='active'
       const name=row.insertCell()
       name.textContent=p.name
-      const extra=[goalStatus(p),p.bonus && bonus(p.bonus),p.skip && 'Benched',p.cell===START && 'At Start'].filter(Boolean)
+      const extra=[goalStatus(p),p.heat && p.heat+'/'+MAX_HEAT+' Heat',p.bonus && bonus(p.bonus),p.skip && 'Benched',p.cell===START && 'At Start'].filter(Boolean)
       if (extra.length) {
         const detail=document.createElement('small')
         detail.textContent=extra.join(' · ')
@@ -410,15 +455,18 @@ export function rules(easy,changeEasy) {
     '<p><strong>Win the race.</strong> Land on orange and red, make four threes and reach Finish. Red cards can add goals. Open the lightning button for your powers and penalties.</p>'+
     '<p><strong>Team play.</strong> Everyone needs their own goals and two teammates must finish. Qualified players can cross early and sit out. If two teams qualify on the same card, the team taking the turn wins. Tap the trophy to see standings.</p>'+
     '<p><strong>Move.</strong> Tap a highlighted space or swipe anywhere on the court to move one step, including diagonally. Other pieces block your path. Players wait off court at Start. A penalty retraces your actual path until another player blocks it.</p>'+
-    '<p><strong>Cards.</strong> Only the final tile counts. Follow the on-screen orange challenge or red penalty. Yellow cards are still physical. Challenge shots leave pieces in place and only award baskets when the card says so.</p>'+
+    '<p><strong>Landings.</strong> The court has one red and two orange spaces per player, including in team games. Only your final space counts. Follow the orange challenge or red penalty on screen. Challenge shots leave pieces in place and only award baskets when the card says so.</p>'+
+    '<p><strong>Heat Meter.</strong> Each fresh yellow gives one flame, up to five. Tap the flames to spend Heat. Buy two extra moves for 1, a reroll for 2, a third shot for 3, a red shield for 4 or an MVP Wild Card for 5. Find saved rewards in Power-ups.</p>'+
+    '<p><strong>Golden Squares.</strong> Everyone shares three twinkling yellow spaces per match. They stay in place across rounds. Land on one to draw a random golden card instead of earning Heat. That space stays gray until the next game. On Fire fills the meter immediately. All other golden cards are saved.</p>'+
+    '<p><strong>Used spaces.</strong> Spaces turn gray when someone collects a card or Heat. Everyone can walk there, but nobody draws or earns Heat again. Once all reds or all oranges are used, that color still counts for missing goals. Blue shooting spots stay active.</p>'+
     '<p><strong>Privacy Mode.</strong> On Silence the Crowd, Lockdown Defense, Hero Ball and No-Look Pass, hand the device to the named player. Look away while they tap <b>I’m Ready</b>, choose and tap <b>Lock In</b>. You can change your pick until you lock it. Leaving the game hides your screen and clears an unlocked pick.</p>'+
     '<p><strong>Reveal together.</strong> On Silence the Crowd, watch the shot before revealing predictions. Gather around for <b>Reveal Results</b>, then tap <b>Continue</b>. Each new round or second attempt starts with fresh handoffs.</p>'+
-    '<p><strong>Shoot.</strong> Stop on any blue 3PT space. Adjust the arc, then pull the ball down for power and to the opposite side to steer. Release to shoot. Drag back to cancel. Take two shots per turn until your shooting goals are complete.</p>'+
+    '<p><strong>Shoot.</strong> Stop on any blue 3PT space. Adjust the arc, then pull the ball down for power and to the opposite side to steer. Release to shoot. Drag back to cancel. Take up to two shots per turn. When you start a turn on a 3PT space, shoot there or tap <b>Move instead</b> before your first attempt to roll and find a new spot.</p>'+
     '<p><strong>Pass the device.</strong> During Ankle Breaker, the next opponent chooses your steps. On a single team, a teammate chooses. You take your own shots.</p>'+
     '<p class="keys">Space rolls or shoots. Arrows move, with Q, E, Z and C for diagonals. When shooting, left and right change power, up and down adjust arc, and A and D steer. Esc cancels.</p></div>'+
     '<button class="primary" id="back">Got it</button>')
   const guide=body.querySelector('.rules')
-  for (const [title,color,cards] of [['Red penalties','red',redCards],['Orange challenges','orange',orangeCards]]) {
+  for (const [title,color,cards] of [['Golden Squares','yellow',goldenCards],['Red penalties','red',redCards],['Orange challenges','orange',orangeCards]]) {
     const deck=addText(guide,'details','','deck '+color)
     addText(deck,'summary',title+' · '+cards.length)
     for (const [index,card] of cards.entries()) {

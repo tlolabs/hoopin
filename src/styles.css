@@ -115,6 +115,13 @@ h2,.scoreTitle span{font:var(--head);font-size:calc(29 * var(--unit));text-trans
 .shooting .boardHud,.shooting h1,.shooting #view,.shooting #theme,.shooting .shade{display:none!important}
 .shooting #scene{cursor:grab}
 .shooting #scene:active{cursor:grabbing}
+#shotTools{position:absolute;left:var(--edge);top:max(14px,3.8dvh,env(safe-area-inset-top));display:grid;gap:9px}
+#shotTools button{padding:.48em .7em;gap:.3em;min-height:40px;background:linear-gradient(150deg,#2c4993,#10255e);border-radius:.75em;
+  border:2px solid #85c6ff;box-shadow:inset 0 2px #ffffff22,0 3px #030a27;font:var(--head);font-size:clamp(16px,2.2dvh,22px);text-transform:uppercase}
+#shotTools #shotPowers{color:var(--gold);border-color:var(--gold)}
+#shotPowers i{width:1em}
+.compact #shotTools{top:24dvh;gap:6px}
+.compact #shotTools button,.short #shotTools button{font-size:15px;min-height:36px;padding:.39em .55em}
 .shotTitle,.shotHelp{position:absolute;width:100%;text-align:center;pointer-events:none;text-shadow:0 2px 4px #00082f,0 3px 16px #00082f}
 .shotTitle{top:3.7dvh;font-size:clamp(15px,2.3dvh,22px);color:var(--gold)}
 .shotTitle h2,.shotHelp h2{font-size:clamp(29px,5.2dvh,68px);color:white}
@@ -224,8 +231,9 @@ h2,.scoreTitle span{font:var(--head);font-size:calc(29 * var(--unit));text-trans
 .compact .tile{width:21px;font-size:13px;border-width:1px}
 .compact #turn{right:50%;transform:translateX(50%);bottom:max(12px,env(safe-area-inset-bottom),3dvh);width:calc(100% - 2 * var(--edge));max-width:560px;display:grid;grid-template-columns:1fr 1fr;row-gap:4px;column-gap:10px;align-items:center}
 .compact #turn .turnHeading{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:center}
-.compact #playerTurn{margin-top:0;font-size:24px}
+.compact #playerTurn{margin-top:0;font-size:clamp(18px,6vw,24px)}
 .compact #round{font-size:12px}
+.compact.teams #round{max-width:6.3em;white-space:normal;text-wrap:balance}
 .compact #round::before,.compact #round::after{display:none}
 .compact #dice{height:clamp(52px,7.6dvh,78px);--size:min(12vw,6dvh);padding:0}
 .compact #dice.triple{--size:min(9.5vw,5dvh)}
@@ -250,21 +258,35 @@ h2,.scoreTitle span{font:var(--head);font-size:calc(29 * var(--unit));text-trans
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 
-/* A single entry point for active modifiers and earned powers. */
-#powers{gap:.35em;margin:.3em auto 0;background:#101f4c;border:1px solid #7798db;border-radius:2em;padding:.32em .8em;color:#deecff;font-size:clamp(12px,calc(15 * var(--unit)),16px)}
+/* Both tools stay in the same row, even on the narrow landscape rail. */
+.turnTools{display:flex;justify-content:center;gap:5px;margin-top:.3em;font-size:clamp(12px,calc(14 * var(--unit)),15px)}
+.turnTools button{min-height:32px;background:#101f4c;border:1px solid #7798db;border-radius:2em;padding:.32em .6em;color:#deecff}
+#heat{width:41%;padding-inline:.38em;background:linear-gradient(#12275a,#0c173d);box-shadow:inset 0 2px 3px #0004}
+#heat i{width:20%;height:1.48em;color:#9bb4e4;--fire:transparent;--ember:transparent}
+#heat i.lit{color:#ffc24c;--fire:#ff651b;--ember:#fff49f;filter:drop-shadow(0 0 3px #ff791b80)}
+#heat.full{border-color:#ffda58;background:linear-gradient(#812e29,#481736);box-shadow:0 0 10px #ff9c2855}
+@media(prefers-reduced-motion:no-preference){
+  #heat i.lit{animation:ignite .29s ease-out}
+  @keyframes ignite{50%{transform:scale(1.22) translateY(-8%)}}
+}
+#powers{gap:.35em}
+#powers span{font:var(--head);font-size:1.12em;text-transform:uppercase;white-space:nowrap}
 #powers i{width:1em;color:var(--gold)}
 #powers b{font:var(--head);font-size:1.22em}
 #powers.affected{border-color:#ff8b87}
 #powers.usable{background:var(--gold);color:var(--ink);border-color:#fff8bf}
 #powers.usable i{color:#aa4306}
-.compact #powers{margin:0;flex-shrink:0;min-height:30px}
-.compact #powers span{display:none}
+.compact .turnTools{margin:0;flex-shrink:0}
+.compact #heat{width:clamp(68px,21vw,102px)}
+.compact #powers span,.short #powers span{display:none}
 .compact #turn .turnHeading{min-width:0}
 .compact #round{flex-shrink:0}
 .compact #turn #hint.penalized{max-height:2.8em;overflow:auto;line-height:1.27}
 .compact #turn .turnHeading{pointer-events:none}
-.compact #turn #powers{pointer-events:auto}
-#game.short:not(.compact) #powers{margin:0;font-size:11px}
+.compact #turn .turnTools button{pointer-events:auto}
+#game.short:not(.compact) .turnTools{margin:0;font-size:11px}
+#game.short:not(.compact) .turnTools button{min-height:27px;padding-inline:4px}
+#game.short:not(.compact) #heat{width:56%}
 #game.short:not(.compact) #hint.penalized{max-height:4em;overflow:auto}
 #results td small{display:block;color:#adcdf6;line-height:1.2;margin-top:4px}
 #toast{font-size:clamp(19px,2.15vw,35px);max-width:94vw;white-space:normal;text-align:center;overflow-wrap:anywhere;width:max-content}
@@ -277,6 +299,11 @@ h2,.scoreTitle span{font:var(--head);font-size:calc(29 * var(--unit));text-trans
 .stripe span{margin-left:auto;font:var(--bold);font-size:.83em}
 .yellow .stripe,.orange .stripe{color:#19204a;text-shadow:none}
 #dialog .deal .eyebrow{font-size:15px;color:#bad6ff;letter-spacing:.08em}
+#dialog:has(.deal.golden){border-color:#ffe27c;box-shadow:0 5px 0 #9e5712,0 6px 0 2px #171435,0 0 48px #ffb82356}
+.deal.golden{background:radial-gradient(ellipse at 50% 0%,#7845bf77,transparent 78%),linear-gradient(150deg,#35267988,#151442)}
+.golden .stripe i{color:#ffd447;background:#241752;box-shadow:0 2px #a95814}
+.golden .stripe i svg{stroke:#fff3bb}
+#dialog .golden h2{color:#ffe77e;text-shadow:0 3px #892d10,0 5px #121032}
 #dialog .deal h2{margin-bottom:.3em;line-height:1.05}
 #dialog .prompt,#dialog .outcome{color:var(--gold);white-space:pre-line}
 #dialog .outcome{line-height:1.6}
@@ -288,7 +315,15 @@ h2,.scoreTitle span{font:var(--head);font-size:calc(29 * var(--unit));text-trans
 .options .choice,.choice.shield{justify-content:center}
 .choice.shield{background:#0a4d5a;color:#aeffeb;border-color:#48d6bd}
 .challengeDice{--size:clamp(26px,7.6vw,40px);display:flex;justify-content:center;gap:calc(var(--size) * .36);margin:22px 0;perspective:500px}
-#dialog .inventory{display:grid;gap:10px;text-align:left}
+#dialog .inventory,.heatShop{display:grid;gap:10px;text-align:left}
+.heatShop{margin-top:16px}
+.heatShop .choice{margin:0;line-height:1.1;text-align:left;gap:10px;padding:10px;color:var(--gold);border-color:#ffcf51;background:linear-gradient(112deg,#553466,#241d51)}
+.heatShop .choice:disabled{background:#0f1c40;color:#c5d4ef;border-color:#384d83}
+.heatShop .choice b{display:flex;align-items:center;font:var(--head);font-size:25px;min-width:1.75em}
+.heatShop .choice svg{width:1em;height:1em;color:#ff8e36}
+.heatShop .choice:disabled svg{color:#8192b6;--ember:#adc1ee}
+.heatShop small{display:block;margin-top:4px;font:800 13px/1.25 Nunito,system-ui,sans-serif;color:#d4e1ff}
+#dialog .options:has(:nth-child(12)){grid-template-columns:repeat(4,minmax(0,1fr))}
 .inventory .choice{display:block;margin:0;text-align:left;color:var(--gold);border-color:var(--gold);line-height:1.1}
 .inventory .choice:disabled{border-color:#3c578f;color:#d8e5ff}
 .inventory h3{margin-top:16px;text-transform:uppercase;font:var(--head);font-size:20px;color:#ff9f92}

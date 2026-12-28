@@ -1,5 +1,6 @@
 import {BOARD, COLS, ROWS, START, TARGET, col, row} from './board.js'
 import {occupied, relocate, rewind, sendToStart} from './occupancy.js'
+import {goldenCards, MAX_HEAT} from './rewards.js'
 
 export const redCards = [
   ['back', 'Traveling', 'Retrace your last three steps, even across turns. You won’t draw another card.'],
@@ -28,6 +29,7 @@ export const redCards = [
 export const powerNames = {
   shield:'Red Penalty Shield', reroll:'Saved Reroll', stop:'Early Stop',
   change:'Change a Die', rebound:'Offensive Rebound', bank:'Move Bank', mvp:'MVP Wild Card',
+  ...Object.fromEntries(goldenCards.filter(card=>!card.instant).map(card=>[card.id,card.name])),
 }
 
 export function givePower(p, id) {
@@ -48,7 +50,7 @@ export function penaltyDefaults() {
     skip:false, horizontal:0, opponentTurns:0, lowest:false,
     waved:false, turnover:false, foul:0, press:0, technical:false,
     pressure:false, loose:false, glass:false, sprints:0, sprained:false,
-    bonus:0, powers:Object.fromEntries(Object.keys(powerNames).map(id => [id,0])),
+    bonus:0, heat:0, goldenTouch:false, powers:Object.fromEntries(Object.keys(powerNames).map(id => [id,0])),
   }
 }
 
@@ -76,9 +78,9 @@ function setColor(p, color, count) {
   p[color] = count > 0
 }
 
-export function creditColor(p, color) {
+export function creditColor(p, color, landing=true) {
   if (color !== 'orange' && color !== 'red') return false
-  if (color === 'orange' && p.technical) {
+  if (landing && color === 'orange' && p.technical) {
     p.technical = false
     return false
   }
@@ -107,6 +109,10 @@ export function recordShot(p, result, shots) {
   if (waved) {
     shots[shots.length-1] = false
     return false
+  }
+  if (p.goldenTouch) {
+    creditBasket(p)
+    p.goldenTouch=false
   }
   if (result.banked) p.glass = false
   if (shots.at(-2)) p.pressure = false
@@ -258,6 +264,7 @@ export function validEffects(p) {
     count(p.makes,target.makes) && count(p.foul,3) && count(p.sprints,3) &&
     count(p.press,2) && count(p.opponentTurns,2) && count(p.horizontal,2) &&
     [p.skip,p.lowest,p.waved,p.turnover,p.technical,p.pressure,p.loose,p.glass,p.sprained].every(v => typeof v === 'boolean') &&
+    count(p.heat,MAX_HEAT) && typeof p.goldenTouch==='boolean' &&
     Number.isSafeInteger(p.bonus) && !!p.powers && Object.keys(p.powers).length === Object.keys(powerNames).length &&
     Object.keys(powerNames).every(key => count(p.powers[key]))
 }

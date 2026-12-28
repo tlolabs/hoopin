@@ -165,7 +165,12 @@
     <div class="turnHeading">
       <div id="round"></div>
       <h2 id="playerTurn"></h2>
-      <button type="button" id="powers" title="Power-ups and penalties"><i data-icon="bolt"></i><span>Power-ups</span><b>0</b></button>
+      <div class="turnTools">
+        <button type="button" id="heat" aria-label="Heat Meter" aria-haspopup="dialog">
+          <i data-icon="flame"></i><i data-icon="flame"></i><i data-icon="flame"></i><i data-icon="flame"></i><i data-icon="flame"></i>
+        </button>
+        <button type="button" id="powers" title="Power-ups and penalties"><i data-icon="bolt"></i><span>Power-ups</span><b>0</b></button>
+      </div>
     </div>
     <div id="dice" role="img" aria-label="Two six-sided dice"></div>
     <button class="primary" id="action">Roll dice</button>
@@ -173,6 +178,10 @@
   </section>
   <section id="shooter" hidden>
     <div class="shotTitle"><div id="shooterName"></div><h2>Three-point shot</h2><div id="attempts"></div></div>
+    <div id="shotTools">
+      <button type="button" id="moveInstead">Move instead</button>
+      <button type="button" id="shotPowers" aria-haspopup="dialog"><i data-icon="bolt"></i>Power-ups</button>
+    </div>
     <label class="arcControl">Arc <output id="arcValue">52°</output><input id="shotArc" type="range" min="25" max="75" value="52" aria-label="Shot arc in degrees"></label>
     <div class="shotHelp"><h2 id="aimLabel">Pull back &amp; release</h2><div id="shotTip"></div></div>
   </section>

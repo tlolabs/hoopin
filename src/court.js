@@ -1,4 +1,4 @@
-import {BOARD, COLS, ROWS, START, SHOTS, FINISH, col, row} from './board.js'
+import {boardFor, COLS, ROWS, START, SHOTS, FINISH, col, row} from './board.js'
 import {current, canFinish, legalMoves} from './game.js'
 import {COLORS, teamColor} from './looks.js'
 import {drawPlayer, drawBall} from './player.js'
@@ -76,9 +76,12 @@ function star(c,x,y,r,color) {
 // Model the raised top of a tile in court coordinates, then project the arcs.
 // Using the same frustum as picking keeps the highlights aligned at all pitches.
 function surface(c, l, n, gap = .024, lift = 0) {
+  c.beginPath()
+  traceSurface(c,l,n,gap,lift)
+}
+function traceSurface(c,l,n,gap,lift) {
   const x = col(n), z = row(n), r = .085, b = 1-gap
   const at = (a,b) => l.project(x+a,z+b,lift)
-  c.beginPath()
   c.moveTo(...at(gap+r,gap))
   c.lineTo(...at(b-r,gap))
   c.quadraticCurveTo(...at(b,gap),...at(b,gap+r))
@@ -91,8 +94,8 @@ function surface(c, l, n, gap = .024, lift = 0) {
   c.closePath()
 }
 
-function floorTile(c,l,n,theme) {
-  const type = BOARD[n], {y,width:w,height:h} = l.tile(n)
+function floorTile(c,l,n,type,theme) {
+  const {y,width:w,height:h} = l.tile(n)
   const [light,mid,low,sheen] = tiles[type]
   surface(c,l,n,.012,-.067)
   finishPath(c,low,'#612513bc',Math.max(.6,w*.021))
@@ -144,7 +147,7 @@ function markings(c,l,theme) {
       for (const v of [.73,1.05,1.66,2]) line([[a,z+dir*v],[a+(a<5?-1:1)*.14,z+dir*v]])
     }
   }
-  const center = l.tile((BOARD.length-1)/2)
+  const center = l.tile((COLS*ROWS-1)/2)
   c.save()
   c.globalAlpha = .27
   c.translate(center.x,center.y)
@@ -153,9 +156,8 @@ function markings(c,l,theme) {
   c.restore()
 }
 
-function icon(c,l,n) {
+function icon(c,l,n,kind) {
   const {x,y,width:w,height:h} = l.tile(n)
-  const kind = BOARD[n]
   if (kind==='yellow' || n===START || n===FINISH) return
   c.save()
   c.translate(x,y)
@@ -268,19 +270,53 @@ function banner(c, x, y, w, h, text, color, bright) {
   c.restore()
 }
 
-export function drawCourt(c,l,theme) {
+export function drawCourt(c,l,theme,playerCount=10) {
+  const board=boardFor(playerCount)
   c.save()
   c.lineJoin=c.lineCap='round'
   apron(c,l,theme)
-  BOARD.forEach((_,n)=>floorTile(c,l,n,theme))
+  board.forEach((kind,n)=>floorTile(c,l,n,kind,theme))
   markings(c,l,theme)
-  BOARD.forEach((_,n)=>icon(c,l,n))
+  board.forEach((kind,n)=>icon(c,l,n,kind))
   hoop(c,l,theme)
   const {x,width,height} = l.tile(FINISH)
   const fh = Math.max(13,Math.min(Math.max(18,height*1.13),width*.68))
   banner(c,x,l.top+height*.09,Math.max(39,Math.min(fh*3.35,width*1.84)),fh,'FINISH','#079374','#30e5a6')
   const sh = Math.max(19,Math.min(l.near*.044,l.h*.047))
   banner(c,l.cx,l.bottom+sh*.47,sh*3.25,sh,'START','#1851cb','#359fff')
+  c.restore()
+}
+
+// Desaturate all used faces in one pass. The parquet, court lines and
+// original symbols stay visible, as do the outlines of legal moves.
+function spentTiles(c,l,spent) {
+  if (!spent.length) return
+  c.save()
+  c.beginPath()
+  for (const n of spent) traceSurface(c,l,n,.038,0)
+  c.globalCompositeOperation='saturation'
+  finishPath(c,'#888')
+  c.globalCompositeOperation='source-over'
+  finishPath(c,'#55596370')
+  c.restore()
+}
+
+function twinkle(c,l,n,light) {
+  const {x,y,width,height}=l.tile(n)
+  const r=Math.max(3,Math.min(width,height)*.22)*(.64+.36*light)
+  c.save()
+  c.translate(x,y)
+  c.scale(r*.8,r)
+  c.globalAlpha=.5+.5*light
+  c.shadowColor='#b56300aa'
+  c.shadowBlur=2
+  c.beginPath()
+  c.moveTo(0,-1)
+  c.quadraticCurveTo(.10,-.10,1,0)
+  c.quadraticCurveTo(.10,.10,0,1)
+  c.quadraticCurveTo(-.10,.10,-1,0)
+  c.quadraticCurveTo(-.10,-.10,0,-1)
+  finishPath(c,'#fffef5')
   c.restore()
 }
 
@@ -292,6 +328,7 @@ export function drawPieces(c,l,g,{time,hover,move,reduced}) {
   c.save()
   c.lineJoin = c.lineCap = 'round'
   if (moving) {
+    const board=boardFor(g.players.length)
     c.save()
     c.fillStyle='#130d3655'
     c.beginPath()
@@ -301,9 +338,9 @@ export function drawPieces(c,l,g,{time,hover,move,reduced}) {
     for (const n of options) {
       const t=l.tile(n)
       surface(c,l,n,.024)
-      finishPath(c,tiles[BOARD[n]][1],n===hover?'#042b9c':'#0a334b',Math.max(2.2,t.width*.085))
+      finishPath(c,tiles[board[n]][1],n===hover?'#042b9c':'#0a334b',Math.max(2.2,t.width*.085))
       finishPath(c,n===hover?'#ffffff66':'#ffffff15',n===hover?'#9bffff':'#fff',Math.max(1.6,t.width*.048))
-      icon(c,l,n)
+      icon(c,l,n,board[n])
       if (n===START || n===FINISH) {
         label(c,n===START?'START':'FINISH',t.x,t.y,t.height*.61,t.width*.89,'#fff',navy,2.8)
       }
@@ -313,6 +350,8 @@ export function drawPieces(c,l,g,{time,hover,move,reduced}) {
     poly(c,path.map(t=>[t.x,t.y]),null,'#09235e7a',3)
     c.setLineDash([])
   }
+  spentTiles(c,l,g.spent)
+  for (const n of g.golden) twinkle(c,l,n,reduced ? .8 : .5+.5*Math.sin(time*3+n))
   if (!moving) for (const spot of SHOTS) {
     const t=l.tile(spot)
     surface(c,l,spot,.035)

@@ -1,8 +1,9 @@
-import { BOARD, COLS, SHOTS, FINISH, neighbors, row } from './board.js'
+import { BOARD, boardFor, COLS, SHOTS, FINISH, neighbors, row } from './board.js'
 import { onCourt, separateLegacy } from './occupancy.js'
 import { redCards, validEffects, penaltyDefaults, unlocked, needsShots } from './effects.js'
 import { startChallenge, orangeCards, validChallenge } from './orange.js'
-import { newGame, validTeams, remaining, current, teamProgress, legalMoves } from './game.js'
+import { goldenCards, GOLDEN_COUNT, MAX_HEAT, initialGolden } from './rewards.js'
+import { SAVE_VERSION, newGame, validTeams, remaining, current, teamProgress, legalMoves } from './game.js'
 
 const cell=c=>Number.isInteger(c) && !!BOARD[c]
 const validPath=path=>Array.isArray(path) && path.every((n,i)=>cell(n) && (!i || neighbors(path[i-1]).includes(n)))
@@ -29,13 +30,65 @@ function migratePicks(g) {
   return {...g,challenge:{...c,answers,privacyVersion:1,played:answers.length>0}}
 }
 
+export function migrate(old,random=Math.random) {
+  if (old?.version===SAVE_VERSION) return migratePicks(old)
+  if (!Array.isArray(old?.players) || old.players.length<2 || old.players.length>10) return old
+  if (old.version===3 || old.version===4) {
+    const previous=migratePicks(old)
+    if (!previous) return null
+    const g=old.version===3 ? scaleCourt(previous) : {...previous,version:SAVE_VERSION}
+    if (!isMatch(g)) return null
+    // Older games appended a replacement after each draw. Count the cards
+    // we can still identify, including active Touch and a pending On Fire.
+    // Used powers and earlier instant draws left no separate history.
+    let claimed=Number(g.goldenCard==='fire')
+    for (const p of g.players) {
+      if (p.goldenTouch) claimed++
+      for (const card of goldenCards) if (!card.instant) claimed+=p.powers[card.id]
+    }
+    g.golden=g.golden.slice(0,Math.max(0,GOLDEN_COUNT-claimed))
+    return g
+  }
+  if (old.version!=null && old.version!==2) return old
+  const previous=old.version===2 ? migratePicks(old) : widen(old,random)
+  if (!previous) return null
+  const g={...previous,spent:[],goldenCard:null}
+  g.players=previous.players.map(p=>({...p,heat:0,goldenTouch:false,powers:{...penaltyDefaults().powers,...p.powers}}))
+  // Old games don't record past landings. Only the draw still on screen
+  // is known. Its recipient may already have been moved by a card.
+  if (g.phase==='card' || (g.phase==='shoot' && g.challenge)) {
+    const landing=g.path.at(-1) ?? current(g).cell
+    if (['red','orange','yellow'].includes(BOARD[landing])) g.spent.push(landing)
+    // The tenth red replaced a yellow square in the eleven-column game.
+    const oldColor=g.legacyCard ?? (landing===10*COLS+8?'yellow':BOARD[landing])
+    if (!g.penalty && !g.challenge && oldColor==='yellow') {
+      current(g).heat=1
+      // The old yellow prompt could be the last required sideline stop.
+      g.phase=g.teamCount && teamProgress(g).won ? 'won' : 'end'
+      g.reason='+1 Heat · 1/5'
+      delete g.legacyCard
+    }
+  }
+  g.golden=initialGolden(g,random)
+  return scaleCourt(g)
+}
+
+// Scaling only turns excess card spaces yellow, so existing golden and
+// spent positions are still valid. Keep a pending draw on its old color.
+function scaleCourt(old) {
+  const g={...old,version:SAVE_VERSION}
+  if (!g.legacyCard && (g.penalty || g.challenge)) {
+    const landing=g.path.at(-1) ?? current(g).cell
+    if (BOARD[landing]!==boardFor(g.players.length)[landing]) g.legacyCard=BOARD[landing]
+  }
+  return g
+}
+
 // Translate old 9-column coordinates before restoring the match. Keep the
 // original red draw, roster and goals. Older oranges had no digital draw.
-export function migrate(old,random=Math.random) {
-  if (old?.version===2) return migratePicks(old)
-  if (!old || old.version!=null) return old
+function widen(old,random) {
   const map=c=>Number.isInteger(c) && c>=0 && c<117 ? Math.floor(c/9)*COLS+c%9+1 : -1
-  const g={...newGame(old.players.length),...old}
+  const g={...newGame(old.players.length,0,undefined,()=>0),...old}
   g.path=old.path.map(map)
   g.players=old.players.map((p,i)=>({
     ...penaltyDefaults(), team:0, finished:old.phase==='won' && old.active===i,
@@ -60,10 +113,14 @@ export function migrate(old,random=Math.random) {
 }
 
 export function isMatch(g) {
-  if (!g || g.version!==2 || !Array.isArray(g.players) || g.players.length<2 || g.players.length>10 ||
+  if (!g || g.version!==SAVE_VERSION || !Array.isArray(g.players) || g.players.length<2 || g.players.length>10 ||
       !validTeams(g.players,g.teamCount??0) || !Number.isInteger(g.active) || !current(g) ||
       !Number.isSafeInteger(g.round) || g.round<1 || !['roll','move','shoot','card','end','won'].includes(g.phase)) return false
   const p=current(g)
+  const board=boardFor(g.players.length)
+  if (!Array.isArray(g.spent) || g.spent.some(n=>!cell(n) || !['yellow','red','orange'].includes(board[n])) ||
+      !Array.isArray(g.golden) || g.golden.length>GOLDEN_COUNT || g.golden.some(n=>!cell(n) || board[n]!=='yellow') ||
+      new Set([...g.spent,...g.golden]).size!==g.spent.length+g.golden.length) return false
   const used=new Set()
   for (const q of g.players) {
     if (!q || !cell(q.cell) || !validEffects(q) || typeof q.orange!=='boolean' || typeof q.red!=='boolean' ||
@@ -87,6 +144,11 @@ export function isMatch(g) {
       (g.followUps.length && (!g.penalty || g.followUps.includes(g.penalty)))) return false
   if (g.legacyCard && (!['yellow','orange','red'].includes(g.legacyCard) || !['card','shoot'].includes(g.phase))) return false
   if (g.penalty && (!red(g.penalty) || g.phase!=='card' || g.challenge)) return false
+  if (g.goldenCard!==null) {
+    const card=goldenCards.find(item=>item.id===g.goldenCard)
+    if (!card || g.phase!=='card' || g.penalty || g.challenge || g.legacyCard || !g.spent.includes(p.cell) ||
+        board[p.cell]!=='yellow' || (card.instant ? p.heat!==MAX_HEAT : !p.powers[card.id])) return false
+  }
   if (g.challenge && (!['card','shoot'].includes(g.phase) || !validChallenge(g))) return false
   // A final card can qualify two teams. The won phase below checks the
   // team selected by the turn engine, even when another team qualifies.
@@ -102,8 +164,8 @@ export function isMatch(g) {
     case 'shoot': return g.challenge ? !!g.challenge.shot && !g.challenge.done :
       SHOTS.includes(p.cell) && g.shots.length<(g.rebound?3:2) && needsShots(p)
     case 'card': {
-      const kind=g.legacyCard??BOARD[p.cell]
-      return !!g.challenge || (g.penalty ? g.aged || kind==='red' : kind==='yellow')
+      const kind=g.legacyCard??board[p.cell]
+      return !!g.challenge || (g.penalty ? g.aged || kind==='red' : !!g.goldenCard)
     }
     case 'won': return g.teamCount ? teamProgress(g).won : p.cell===FINISH && unlocked(p)
     default: return true

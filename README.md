@@ -2,7 +2,7 @@
 
 Open [dist/index.html](dist/index.html) in a modern browser. This file includes the whole game, the crowd recording, the three font files and their licenses. It works offline. Opening either the top-level [index.html](index.html) or `src/index.html` directly takes you to the same built game. For offline play on another device, copy just `dist/index.html`.
 
-Keep the physical yellow deck handy. Red penalties and orange challenges are built in. If your device blocks audio, you can keep playing without sound.
+All cards and rewards are built in. If your device blocks audio, you can keep playing without sound.
 
 ## Hosting and sharing
 
@@ -22,18 +22,53 @@ To return to Player Select, click the player count below the scoreboard or the p
 
 1. Roll and tap one highlighted space at a time. On a touchscreen you can also swipe anywhere on the court to move one step in any of eight directions. You can turn or backtrack. Other players block their spaces, including the five shooting spots. Waiting players stay off court at Start. Finishers leave the court. If there is no legal step, movement stops.
 2. Stop early on any blue **3PT** space with **Shoot now**, or use the entire roll. An unlocked Finish stops you automatically.
-3. Only your final space counts. Resolve red and orange cards on screen. On yellow, follow the physical card and select **Card done**.
-4. To win an individual race, land on both red and orange, make four threes, satisfy any extra goals from penalties and cross Finish.
+3. Only your final space counts. Resolve red penalties and orange challenges on screen. Yellow gives you **1 Heat** automatically. A yellow square with a small twinkle gives you a **Golden Square** card instead.
+4. To win an individual race, earn both red and orange credits, make four threes, satisfy any extra goals from penalties and cross Finish.
+
+**Everyone shares the court.** After a player lands on yellow, orange or red, the square turns gray for the rest of the match. Anyone can still walk through it or stop there, but it gives no more cards or Heat. The five shooting spots always stay active.
+
+The court starts with **one red and two orange squares per player**. For example, four players get four reds and eight oranges, even in teams. The layout stays fixed as players finish. Once every square of a color is spent, landing on that color can still earn a missing credit without drawing another card.
 
 ## Shooting
 
 The left corner, left wing, top of the key, right wing and right corner each have their own view. The outer lanes let players move around the three-point arc. Challenges can also send you to the free-throw line or half court. Challenge shots leave your piece in place and only count toward your goal when the card says so.
 
-Adjust **Arc**, then pull down from the ball for power. Pull sideways to aim in the opposite direction. Release to shoot or drag back to the ball to cancel. A bank shot hits the backboard, while a swish clears both the backboard and rim. Each player gets two regular attempts per turn. You keep shooting on later turns until you've completed your shooting goals, then resume moving next turn.
+Adjust **Arc**, then pull down from the ball for power. Pull sideways to aim in the opposite direction. Release to shoot or drag back to the ball to cancel. A bank shot hits the backboard, while a swish clears both the backboard and rim.
+
+You get two regular attempts per turn. If you start your next turn on a 3PT spot with shooting goals left, shoot there again or tap **Move instead** before your first attempt to roll and find a better angle. You can stop and shoot at another 3PT spot along the way.
+
+## Heat Meter and Golden Squares
+
+Each player can hold up to **five flames**. Tap the **Heat Meter** beside Power-ups and pick a reward. The extra moves apply immediately if you're moving, or on your next roll otherwise. The other rewards go into **Power-ups**.
+
+| Heat | Reward |
+| --- | --- |
+| 1 | +2 moves |
+| 2 | Saved Reroll |
+| 3 | Offensive Rebound |
+| 4 | Red Penalty Shield. You can also spend 4 Heat directly on a red card to block it. |
+| 5 | MVP Wild Card |
+
+Each match starts with **three Golden Squares** shared by all players. These twinkling yellow spaces stay in the same positions across rounds. The first player to land on each one draws a random golden card, then the square stays gray. No new Golden Squares appear until the next game.
+
+**On Fire** takes effect immediately. The other five cards stay in **Power-ups** until you use them.
+
+| Golden card | What it does |
+| --- | --- |
+| Golden Touch | Activate before a regular shot. Your next made three counts as two baskets toward your goal. The power stays active through misses. Pressure Cooker still requires two makes in a row. |
+| Courtside Pass | Instead of rolling, choose another 3PT spot and shoot. If someone is there, swap places with them. |
+| Clean Slate | Clear all your active red penalties, including doubled goals. Lost credits and baskets stay lost. |
+| On Fire | Fill your Heat Meter to five flames. |
+| Perfect Play | Instead of rolling, choose how many steps to take, from 1 to 12. Any pending movement bonus waits for your next roll. |
+| Golden Ticket | Choose one missing red or orange credit without drawing a card. It also counts toward a doubled goal. |
+
+Courtside Pass and Perfect Play are unavailable during Foul Trouble or Turnover.
 
 ## Cards and power-ups
 
-Open **? → How to play** for the complete card guide. Each landing draws randomly from the corresponding deck. Your draw, challenge choices, shots, bonuses and earned powers are saved with the match.
+Open **? → How to play** for the complete card guide. The game saves each player's Heat and powers, the spent squares and Golden Square locations, your card draw, challenge choices, shots and bonuses with the match.
+
+When you resume a game from the version that moved Golden Squares, the game keeps the remaining twinkles in their saved locations. It counts held golden cards, active Golden Touch and a pending On Fire draw toward the three-card limit. Older saves have no record of powers already used, so only a new game guarantees exactly three Golden Squares from the start.
 
 - **21 red penalties** can change movement, shots or goals. Ankle Breaker passes movement decisions to the next opponent, or a teammate in one-team play. Turnover gives them a bonus move. Flagrant Foul draws two different penalties. Incompatible restrictions run in sequence.
 - **40 orange challenges** include dice games, shooting drills, private choices and group competitions. Follow the named player's prompts and pass the device when asked. When only one player remains, a challenge requiring a partner awards a saved reroll instead.
@@ -98,6 +133,6 @@ Use the camera button for a higher view or the palette to change the arena. The 
 
 Use Node.js 22.22.2 or a compatible newer release. Run `npm ci` after checkout. Use `npm run dev` for the local development server, which serves `src/index.html`. Run `npm run build` to generate the standalone file before using the shortcut. Run `npm test` to rebuild and run the rules, physics, projection, native canvas and in-memory DOM checks.
 
-The 11 × 13 layout lives in `src/board.js`. The far baseline is row zero. Movement and turn order live in `src/game.js`, with exclusive positions and trail rewinds in `src/occupancy.js`. See `src/effects.js` for red cards and goals and `src/orange.js` for challenges. The shot preview and release share the same simulation in `src/shot.js`. Older matches migrate to the wider court through `src/saves.js`. If a saved game had stacked pieces, the active player keeps their position and others move to nearby open spaces.
+The 11 × 13 layout lives in `src/board.js`. The far baseline is row zero. Movement and turn order live in `src/game.js`, with exclusive positions and trail rewinds in `src/occupancy.js`. See `src/effects.js` for red cards and goals, `src/orange.js` for challenges and `src/rewards.js` for Heat rewards and Golden Squares. The shot preview and release share the same simulation in `src/shot.js`. Older matches migrate to the wider court through `src/saves.js`. If a saved game had stacked pieces, the active player keeps their position and others move to nearby open spaces.
 
 For new private challenges, use the `secret` and `reveal` generators in `src/orange.js`. The response log holds locked picks and explicit reveal and continue actions. Only the final reveal applies effects. The handoff and editable selection live in `src/privacy.js` and `src/privacy.css`. Tests cover rule outcomes and saved prompts in `test/privacy.test.js` and exercise the built game in memory in `test/offline.test.js`.

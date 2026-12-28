@@ -1,6 +1,6 @@
 import { START, neighbor, row } from './board.js'
 import { newGame, current, roll, canShoot, stopToShoot, step, shoot, nextTurn, isMatch,
-  legalMoves, movePicker, migrate, shooter, shootingSpot, beginChallengeShot, activate } from './game.js'
+  legalMoves, movePicker, migrate, shooter, shootingSpot, beginChallengeShot, activate, spendHeat, moveInstead } from './game.js'
 import { choose } from './orange.js'
 import { occupied } from './occupancy.js'
 import { goals, colorCount } from './effects.js'
@@ -11,7 +11,7 @@ import { projection } from './projection.js'
 import { drawCourt, drawPieces } from './court.js'
 import { shotLayout, shotResult, aimFromDrag, drawShot } from './shot.js'
 import { cheer, hit, unlockSound, setSound } from './sound.js'
-import { $, refresh, aimStatus, dismiss, showCard, inventory, handoff, rules, styles, victory, standings, showDice, soundButton, showSaveConflict } from './ui.js'
+import { $, refresh, aimStatus, dismiss, showCard, inventory, heatShop, handoff, rules, styles, victory, standings, showDice, soundButton, showSaveConflict } from './ui.js'
 
 const saveKey='hoopin-match-v1'
 let lastSave, stale=false
@@ -106,6 +106,10 @@ arc.oninput=()=>{
   }
 }
 
+function drawFloor() {
+  floorCtx.clearRect(0,0,l.w,l.h)
+  drawCourt(floorCtx,l,settings.theme,g.players.length)
+}
 function resize() {
   cancelSwipe()
   const w=root.clientWidth||window.innerWidth, h=root.clientHeight||window.innerHeight
@@ -120,7 +124,7 @@ function resize() {
   root.classList.toggle('compact',l.compact)
   root.classList.toggle('short',h<545)
   backgroundKey=''
-  drawCourt(floorCtx,l,settings.theme)
+  drawFloor()
   paint(seconds())
 }
 function celebrate(amount) {
@@ -218,7 +222,9 @@ function frame(ms) {
 }
 
 function start(lineup,teamCount,easy) {
+  const countChanged=lineup.length!==g.players.length
   g=newGame(lineup.length,teamCount,lineup)
+  if (countChanged) drawFloor()
   settings.easy=easy
   celebratedWin=false
   move=hover=aim=drag=null
@@ -260,7 +266,15 @@ function resumeBoard() {
   if (!dialog.open) scene.focus({preventScroll:true})
 }
 function use(id,value) {
-  if (activate(g,id,value)) resumeBoard()
+  if (!activate(g,id,value)) return
+  if (id==='perfect') handedOff=false
+  resumeBoard()
+}
+function redeem(id) {
+  if (!spendHeat(g,id)) return
+  if (g.penalty) return completeTurn(true)
+  resumeBoard()
+  if (id!=='moves' && !dialog.open) inventory(g,use)
 }
 function sync() {
   cancelSwipe()
@@ -275,6 +289,7 @@ function sync() {
   if(g.phase==='card') showCard(g,{
     done:()=>completeTurn(),
     shield:()=>completeTurn(true),
+    heatShield:()=>redeem('shield'),
     wild:()=>use('mvp','shield'),
     choose:value=>{if(choose(g,value)) sync()},
     shoot:()=>{if(beginChallengeShot(g)) resumeBoard()},
@@ -334,7 +349,7 @@ function walk(to) {
   if (!reduced) move={from,progress:0,start:seconds()}
   hover=null
   hit()
-  if (g.phase==='card' && colorCount(p,'orange')+colorCount(p,'red')>before) celebrate(.36)
+  if (g.goldenCard || (g.phase==='card' && colorCount(p,'orange')+colorCount(p,'red')>before)) celebrate(.36)
   if (p.finished && g.phase==='end') celebrate(.65)
   if (g.phase==='shoot') celebrate(.24)
   sync()
@@ -359,6 +374,7 @@ function release() {
   // and mid-flight reloads must commit exactly the same outcome.
   released=structuredClone(g)
   shoot(released,flight)
+  $('shotTools').hidden=true
   arc.disabled=true
   if (!save()) return
   startTime=seconds()
@@ -518,7 +534,15 @@ window.addEventListener('keydown',e=>{
 })
 
 $('action').onclick=action
-$('powers').onclick=()=>{if(!locked && !dialog.open) inventory(g,use)}
+$('heat').onclick=()=>{if(!locked && !dialog.open) heatShop(g,redeem)}
+$('powers').onclick=$('shotPowers').onclick=()=>{
+  if (locked || dialog.open || g.challenge) return
+  cancelDrag()
+  inventory(g,use)
+}
+$('moveInstead').onclick=()=>{
+  if (!locked && !dialog.open && moveInstead(g)) resumeBoard()
+}
 $('standings').onclick=()=>{if(!locked) standings(g)}
 $('setup').onclick=()=>setup()
 $('roster').onclick=e=>{
