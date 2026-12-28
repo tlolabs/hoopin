@@ -88,9 +88,11 @@ export function isMatch(g) {
   if (g.legacyCard && (!['yellow','orange','red'].includes(g.legacyCard) || !['card','shoot'].includes(g.phase))) return false
   if (g.penalty && (!red(g.penalty) || g.phase!=='card' || g.challenge)) return false
   if (g.challenge && (!['card','shoot'].includes(g.phase) || !validChallenge(g))) return false
-  if (g.teamCount) {
+  // A final card can qualify two teams. The won phase below checks the
+  // team selected by the turn engine, even when another team qualifies.
+  if (g.teamCount && g.phase!=='won' && g.phase!=='card' && !g.challenge) {
     for (let i=1;i<=g.teamCount;i++) {
-      if (teamProgress(g,i).won && !(g.phase==='card' || g.challenge || (g.phase==='won' && i===p.team))) return false
+      if (teamProgress(g,i).won) return false
     }
   }
   switch (g.phase) {

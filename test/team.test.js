@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BOARD, COLS, FINISH, SHOT, START, TARGET } from '../src/board.js'
 import { beginChallengeShot, current, isMatch, newGame, nextTurn, roll, shoot, step, teamProgress } from '../src/game.js'
+import { choose } from '../src/orange.js'
 
 const ready = { orange:true, red:true, makes:TARGET }
 const lineup = (...ids) => ids.map((team,i) => ({team, name:'P' + (i + 1)}))
@@ -164,6 +165,27 @@ test('the final red or orange landing still requires card confirmation before te
     assert.equal(nextTurn(resumed), false)
     roundTrip(resumed)
   }
+})
+
+test('a shootout qualifying both teams preserves the acting team’s win on reload', () => {
+  const g = newGame(6, 2)
+  for (const p of g.players.slice(2)) Object.assign(p, ready, {cell:FINISH, finished:true})
+  Object.assign(g.players[0], ready, {makes:TARGET-1})
+  g.active = 1
+  land(g, BOARD.indexOf('orange'), {...ready, orange:false}, 9.5 / 40)
+  assert.equal(g.challenge.id, 10)
+  assert.ok(choose(g, 0))
+  for (const made of [false,false,false,true,true,true]) {
+    assert.ok(beginChallengeShot(g))
+    assert.ok(shoot(g, made))
+  }
+  assert.ok(teamProgress(g,1).won && teamProgress(g,2).won)
+  const resumed = roundTrip(g)
+  assert.ok(nextTurn(resumed))
+  assert.equal(resumed.phase, 'won')
+  assert.equal(current(roundTrip(resumed)).team, 2)
+  current(resumed).makes--
+  assert.equal(isMatch(resumed), false, 'the selected team must still qualify')
 })
 
 test('a red card revoking the last goal prevents a premature team victory', () => {

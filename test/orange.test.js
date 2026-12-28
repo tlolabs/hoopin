@@ -210,6 +210,51 @@ test('36–40 • replay all misses, hidden lanes, glass, partner risk and the M
   assert.equal(p.makes,0)
 })
 
+test('Knockout draws once after three tied rounds, even after a reload',()=>{
+  for(const [outcome,winner] of [[swish,0],[miss,1]]) {
+    const g=run(setup(36),Array(5).fill(outcome),()=>assert.fail('early draw'))
+    assert.match(challengeView(g).text,/tie triggers a draw/)
+    let draws=0
+    const settled=run(g,[outcome],()=>{draws++; return winner ? .99 : 0})
+    assert.equal(draws,1)
+    assert.ok(settled.challenge.done)
+    const saved=JSON.parse(JSON.stringify(settled))
+    assert.ok(isMatch(saved))
+    assert.match(challengeView(saved).text,/Tiebreak draw/)
+    assert.ok(nextTurn(saved))
+    assert.equal(saved.players[winner].powers.shield,1)
+    assert.equal(saved.players[winner].bonus,4)
+    assert.equal(saved.players[1-winner].powers.shield,0)
+    assert.equal(saved.players[1-winner].bonus,0)
+  }
+})
+
+test('Knockout resets the tie count on elimination and draws only among survivors',()=>{
+  const g=newGame(3)
+  g.phase='card'
+  assert.ok(startChallenge(g,36))
+  const tied=run(g,[
+    swish,swish,swish, miss,miss,miss, miss,swish,swish,
+    swish,swish, miss,miss,
+  ],()=>assert.fail('early draw'))
+  assert.match(challengeView(tied).text,/Round 6/)
+  const settled=run(tied,[swish,swish],()=>0)
+  assert.ok(settled.challenge.done)
+  assert.deepEqual(settled.players.map(p=>p.bonus),[0,4,0])
+})
+
+test('Knockout resumes a long legacy tie and settles on the next tied round',()=>{
+  const g=setup(36)
+  g.challenge.answers=Array(100).fill({made:true,swish:true,banked:false})
+  g.challenge.played=true
+  assert.ok(isMatch(g))
+  assert.match(challengeView(g).text,/Round 51/)
+  const settled=run(g,[miss,miss],()=>.99)
+  assert.ok(settled.challenge.done)
+  assert.equal(settled.players[1].powers.shield,1)
+  assert.ok(nextTurn(settled))
+})
+
 test('recorded random draws and shot locations survive reload and reject corrupt state',()=>{
   const game=setup(30,dice(1,4,6))
   assert.equal(validChallenge(game),true)

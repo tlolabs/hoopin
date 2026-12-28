@@ -42,7 +42,8 @@ function oval(c, x, y, rx, ry, fill, stroke, width) {
 }
 function box(c,x,y,w,h,r,fill,stroke,width) {
   c.beginPath()
-  c.roundRect(x,y,w,h,r)
+  if (c.roundRect) c.roundRect(x,y,w,h,r)
+  else c.rect(x,y,w,h)
   finishPath(c,fill,stroke,width)
 }
 function fade(c,y0,y1,...colors) {

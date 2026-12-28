@@ -37,6 +37,14 @@ test('both camera pitches fit the court and pick the correct tile all the way to
   }
 })
 
+test('the court still draws on a 2D canvas without roundRect', () => {
+  const c=createCanvas(568,320).getContext('2d')
+  c.roundRect=undefined
+  const view=projection(568,320)
+  drawCourt(c,view,'classic')
+  assert.equal(sample(c,view.project(5.5,6.5))[3],255)
+})
+
 test('the court draws a hoop above the grid and preserves the tile colors across arena styles', () => {
   for (const view of views) {
     const { w, h, cx, top, far, project } = view

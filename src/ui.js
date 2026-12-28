@@ -119,7 +119,7 @@ export function refresh(g,settings) {
   action.disabled=moving&&!canStop
   if (moving) {
     action.textContent=canStop?'Shoot now':text
-    hint=canStop?'Or keep moving · '+text: p.cell===FINISH ? 'Finish locked. Keep moving.' : 'Tap a highlighted space'
+    hint=canStop?'Or keep moving · '+text: p.cell===FINISH ? 'Finish locked. Keep moving.' : 'Tap a highlighted space or swipe one step'
     $('access').textContent=p.name+', '+text+'. On '+BOARD[p.cell]+'.'
   } else if (g.phase==='end') {
     action.textContent='End turn'
@@ -228,6 +228,12 @@ function addButton(parent,label,action,style='choice') {
 function focusFirst() {
   body.querySelector('button:enabled')?.focus({preventScroll:true})
   modal.scrollTop=0
+}
+export function showSaveConflict() {
+  show('<h2 id="dialogTitle">Game updated in another tab</h2>'+
+    '<p>This tab is paused to protect your progress. Reload to open the latest saved game here.</p>'+
+    '<button class="primary" id="reloadMatch">Reload game</button>',true)
+  $('reloadMatch').onclick=()=>location.reload()
 }
 export function handoff(g,done) {
   const p=current(g)
@@ -394,7 +400,7 @@ export function styles(theme,change) {
   ]
   show('<h2 id="dialogTitle">Arena style</h2>'+choices.map(([id,title,a,b,c])=>
     '<button class="choice" data-choice="'+id+'" aria-pressed="'+(id===theme)+'"><span style="--a:'+a+';--b:'+b+';--c:'+c+'"></span>'+title+(id===theme?icon('check'):'')+'</button>').join(''))
-  body.querySelectorAll('[data-choice]').forEach(el=>el.onclick=()=>{change(el.dataset.choice);dismiss()})
+  body.querySelectorAll('[data-choice]').forEach(el=>el.onclick=()=>{dismiss();change(el.dataset.choice)})
 }
 export function rules(easy,changeEasy) {
   show('<h2 id="dialogTitle">How to play</h2>'+
@@ -402,8 +408,8 @@ export function rules(easy,changeEasy) {
     '<p id="easyHelp">Show the full shot path for all players. It turns green when a shot will go in.</p>'+
     '<div class="rules">'+
     '<p><strong>Win the race.</strong> Land on orange and red, make four threes and reach Finish. Red cards can add goals. Open the lightning button for your powers and penalties.</p>'+
-    '<p><strong>Team play.</strong> Everyone needs their own goals and two teammates must finish. Qualified players can cross early and sit out. Tap the trophy to see standings.</p>'+
-    '<p><strong>Move.</strong> Use your roll one highlighted space at a time, including diagonals. Other pieces block your path. Players wait off court at Start. A penalty retraces your actual path until another player blocks it.</p>'+
+    '<p><strong>Team play.</strong> Everyone needs their own goals and two teammates must finish. Qualified players can cross early and sit out. If two teams qualify on the same card, the team taking the turn wins. Tap the trophy to see standings.</p>'+
+    '<p><strong>Move.</strong> Tap a highlighted space or swipe anywhere on the court to move one step, including diagonally. Other pieces block your path. Players wait off court at Start. A penalty retraces your actual path until another player blocks it.</p>'+
     '<p><strong>Cards.</strong> Only the final tile counts. Follow the on-screen orange challenge or red penalty. Yellow cards are still physical. Challenge shots leave pieces in place and only award baskets when the card says so.</p>'+
     '<p><strong>Privacy Mode.</strong> On Silence the Crowd, Lockdown Defense, Hero Ball and No-Look Pass, hand the device to the named player. Look away while they tap <b>I’m Ready</b>, choose and tap <b>Lock In</b>. You can change your pick until you lock it. Leaving the game hides your screen and clears an unlocked pick.</p>'+
     '<p><strong>Reveal together.</strong> On Silence the Crowd, watch the shot before revealing predictions. Gather around for <b>Reveal Results</b>, then tap <b>Continue</b>. Each new round or second attempt starts with fresh handoffs.</p>'+

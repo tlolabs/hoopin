@@ -11,14 +11,16 @@ import { projection } from './projection.js'
 import { drawCourt, drawPieces } from './court.js'
 import { shotLayout, shotResult, aimFromDrag, drawShot } from './shot.js'
 import { cheer, hit, unlockSound, setSound } from './sound.js'
-import { $, refresh, aimStatus, dismiss, showCard, inventory, handoff, rules, styles, victory, standings, showDice, soundButton } from './ui.js'
+import { $, refresh, aimStatus, dismiss, showCard, inventory, handoff, rules, styles, victory, standings, showDice, soundButton, showSaveConflict } from './ui.js'
 
 const saveKey='hoopin-match-v1'
+let lastSave, stale=false
 let g=newGame()
 let resume=false
 let settings={sound:true,theme:'classic',overhead:false,easy:false}
 try {
-  const save=JSON.parse(localStorage.getItem(saveKey))
+  lastSave=localStorage.getItem(saveKey)
+  const save=JSON.parse(lastSave)
   const restored=migrate(save?.game)
   if (isMatch(restored)) {
     g=restored
@@ -38,11 +40,36 @@ try {
   settings.overhead=save?.overhead===true
   settings.easy=save?.easy===true
 } catch { /* The standalone file can run without local storage. */ }
+
+// Compare against exactly what this tab read or wrote. A suspended tab may
+// receive its storage event after the next click, so check on every write too.
+function syncStorage(next) {
+  if (stale) return false
+  if (lastSave===undefined) return true
+  try {
+    if (localStorage.getItem(saveKey)===lastSave) {
+      if (next!==undefined && next!==lastSave) {
+        localStorage.setItem(saveKey,next)
+        lastSave=next
+      }
+      return true
+    }
+  } catch { return true } // Storage disabled or full. Keep playing in memory.
+  stale=locked=true
+  setSound(false)
+  showSaveConflict()
+  return false
+}
+window.addEventListener('storage',e=>{
+  if (e.key===saveKey || e.key===null) syncStorage()
+})
+window.addEventListener('pageshow',()=>syncStorage())
+
 function save() {
   // Commit a release immediately, even if sound settings change or
   // the window closes before the flight animation has finished.
   const game=released??g
-  try { localStorage.setItem(saveKey,JSON.stringify({game,...settings})) } catch { /* Private browsing */ }
+  return syncStorage(JSON.stringify({game,...settings}))
 }
 
 setSound(settings.sound)
@@ -57,6 +84,7 @@ const back=arena.getContext('2d')
 const floor=document.createElement('canvas')
 const floorCtx=floor.getContext('2d')
 let l, shot, ratio, hover, move, drag, aim, flight, released
+let swipeStart, suppressClick=false
 let startTime=0, rolling=0, lastFrame=-100, lastDice=0, cheerUntil=0
 let backgroundKey='', toastTimer, celebration=0
 let celebratedWin=g.phase==='won'
@@ -79,6 +107,7 @@ arc.oninput=()=>{
 }
 
 function resize() {
+  cancelSwipe()
   const w=root.clientWidth||window.innerWidth, h=root.clientHeight||window.innerHeight
   ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(4400000/(w*h)))
   for (const c of [scene,arena,floor]) {
@@ -165,6 +194,7 @@ function finishRollAnimation() {
   $('dice').classList.remove('rolling')
 }
 function frame(ms) {
+  if (stale) return
   requestAnimationFrame(frame)
   const time=ms/1000
   const busy=rolling||flight||move||celebration>time
@@ -198,10 +228,12 @@ function start(lineup,teamCount,easy) {
   scene.focus({preventScroll:true})
 }
 function setup(playerIndex) {
+  if (stale) return
   // The roll is already saved. Let Players interrupt the animation without
   // rerolling or leaving a delayed screen update behind the picker.
   if (rolling) finishRollAnimation()
   if (locked || !picker.hidden) return
+  cancelSwipe()
   if(dialog.open) dismiss()
   toast('')
   setupPlayer=playerIndex
@@ -231,12 +263,13 @@ function use(id,value) {
   if (activate(g,id,value)) resumeBoard()
 }
 function sync() {
+  cancelSwipe()
+  if (!save()) return
   if (g.phase==='shoot') {
     shot=shotLayout(l.w,l.h,shootingSpot(g))
     arc.disabled=false
     setArc(52)
   }
-  save()
   refresh(g,settings)
   scene.style.cursor=''
   if(g.phase==='card') showCard(g,{
@@ -271,7 +304,7 @@ function action() {
     locked=true
     handedOff=false
     roll(g)
-    save()
+    if (!save()) return
     rolling=seconds()+(reduced ? .04 : .55)
     $('action').textContent='Rolling…'
     $('action').disabled=true
@@ -288,7 +321,7 @@ function action() {
 }
 
 function walk(to) {
-  if (locked||dialog.open||g.phase!=='move') return
+  if (locked||dialog.open||!picker.hidden||g.phase!=='move') return
   const p=current(g), from=p.cell
   const before=colorCount(p,'orange')+colorCount(p,'red')
   if (!step(g,to)) {
@@ -327,7 +360,7 @@ function release() {
   released=structuredClone(g)
   shoot(released,flight)
   arc.disabled=true
-  save()
+  if (!save()) return
   startTime=seconds()
   drag=aim=null
   $('aimLabel').parentElement.classList.remove('ready')
@@ -363,14 +396,37 @@ function position(e) {
   const r=scene.getBoundingClientRect()
   return [(e.clientX-r.left)*l.w/r.width,(e.clientY-r.top)*l.h/r.height]
 }
+
+// A swipe anywhere on the court moves one square, even when a projected
+// tile is smaller than a fingertip. Short motions keep normal tap behavior.
+function swipeTarget(e) {
+  const dx=e.clientX-swipeStart.x, dy=e.clientY-swipeStart.y
+  if (Math.hypot(dx,dy)<24) return undefined
+  const sector=Math.PI/4
+  const angle=Math.round(Math.atan2(dy,dx)/sector)*sector
+  return neighbor(current(g).cell,Math.round(Math.cos(angle)),Math.round(Math.sin(angle)))
+}
+function cancelSwipe() {
+  if (swipeStart) suppressClick=true
+  swipeStart=hover=null
+}
 scene.addEventListener('click',e=>{
+  // Some touch devices send a click after the pointer has been released.
+  if (suppressClick) { suppressClick=false; return }
   if (locked||dialog.open||g.phase!=='move') return
   const tile=l.pick(...position(e))
   if (tile===current(g).cell && canShoot(g)) action()
   else walk(tile)
 })
 scene.addEventListener('pointerdown',e=>{
-  if (locked||dialog.open||e.button!==0||drag||g.phase!=='shoot') return
+  suppressClick=false
+  if (locked||dialog.open||!picker.hidden||e.button!==0||drag) return
+  if (g.phase==='move' && e.pointerType==='touch' && e.isPrimary) {
+    swipeStart={x:e.clientX,y:e.clientY,id:e.pointerId}
+    scene.setPointerCapture(e.pointerId)
+    return
+  }
+  if (g.phase!=='shoot') return
   const [x,y]=position(e)
   if(Math.hypot(x-shot.x,y-shot.y)>Math.max(42,shot.r*2.6)) {
     toast('Start on the ball',800)
@@ -388,6 +444,8 @@ scene.addEventListener('pointermove',e=>{
   if (drag&&drag.id===e.pointerId) {
     aim=aimFromDrag(shot,x-drag.x,y-drag.y,Number(arc.value))
     updateAim()
+  } else if (swipeStart && swipeStart.id===e.pointerId) {
+    hover=swipeTarget(e)
   } else if (g.phase==='move') {
     hover=l.pick(x,y)
     scene.style.cursor=legalMoves(g).includes(hover)||(canShoot(g)&&hover===current(g).cell)?'pointer':''
@@ -395,19 +453,29 @@ scene.addEventListener('pointermove',e=>{
 })
 scene.addEventListener('pointerleave',()=>{ hover=null })
 scene.addEventListener('pointerup',e=>{
+  if (swipeStart && swipeStart.id===e.pointerId) {
+    const to=swipeTarget(e)
+    swipeStart=hover=null
+    suppressClick=to!==undefined
+    if (suppressClick) walk(to)
+    return
+  }
   if (!drag||drag.id!==e.pointerId) return
   const [x,y]=position(e)
   aim=aimFromDrag(shot,x-drag.x,y-drag.y,Number(arc.value))
   release()
 })
 for (const name of ['lostpointercapture','pointercancel']) scene.addEventListener(name,e=>{
+  if (swipeStart && swipeStart.id===e.pointerId) cancelSwipe()
   if(drag&&drag.id===e.pointerId) cancelDrag()
 })
+window.addEventListener('blur',cancelSwipe)
 const directions={
   ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
   q:[-1,-1],e:[1,-1],z:[-1,1],c:[1,1],
 }
 window.addEventListener('keydown',e=>{
+  if (stale) return
   if (!picker.hidden) {
     if (e.key==='Escape'&&!e.isComposing) $('cancelSetup').click()
     return
@@ -470,16 +538,17 @@ $('help').onclick=()=>{
   if (g.phase==='shoot') scene.focus({preventScroll:true})
   rules(settings.easy,easy=>{
     settings.easy=easy
-    save()
+    if (!save()) return
     if (g.phase==='shoot') refresh(g,settings)
   })
 }
 $('sound').onclick=()=>{
+  if (stale) return
   settings.sound=!settings.sound
+  if (!save()) return
   setSound(settings.sound)
   if (settings.sound) {unlockSound();hit(440)}
   $('sound').blur()
-  save()
   soundButton(settings.sound)
 }
 window.addEventListener('resize',()=>{ if(drag) cancelDrag();resize() })

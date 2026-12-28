@@ -106,6 +106,96 @@ function load(t,initial,width=1120,height=740,AudioContext,seed) {
   return {by,state,tick,tap,pull,drag,key,setRoll,rollPair,pick,choose,customize,startGame}
 }
 
+function touch(play,type,x,y) {
+  const scene=play.by('scene')
+  const {PointerEvent}=scene.ownerDocument.defaultView
+  scene.dispatchEvent(new PointerEvent(type,{
+    pointerType:'touch',isPrimary:true,pointerId:7,clientX:x,clientY:y,bubbles:true,
+  }))
+}
+
+test('a phone swipe can move in all eight directions, one step per gesture',t=>{
+  const game=newGame()
+  const origin=game.players[0].cell=START-5*COLS
+  const play=load(t,{game},844,390)
+  play.rollPair(6,6)
+  const view=projection(844,390)
+  let cell=origin
+  const path=[cell]
+  for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1],[1,1],[-1,-1]]) {
+    // Releasing over the previous square would backtrack if the browser's
+    // synthetic click were treated as a second move.
+    const {x,y}=view.tile(cell)
+    touch(play,'pointerdown',x-dx*64,y-dy*64)
+    touch(play,'pointermove',x,y)
+    touch(play,'pointerup',x,y)
+    touch(play,'click',x,y)
+    play.tick(160)
+    cell+=dx+dy*COLS
+    path.push(cell)
+    assert.deepEqual(play.state().game.path,path)
+  }
+  assert.equal(cell,origin)
+})
+
+test('touch movement respects blocked spaces, restrictions, cancellation and taps',t=>{
+  const game=newGame()
+  game.players[0].horizontal=1
+  game.players[1].cell=START+1
+  const play=load(t,{game},320,568)
+  play.rollPair(2,2)
+  for (const [x,y,end] of [[210,250,'pointerup'],[160,200,'pointerup'],[90,250,'pointercancel']]) {
+    touch(play,'pointerdown',160,250)
+    touch(play,'pointermove',x,y)
+    touch(play,end,x,y)
+    const tile=projection(320,568).tile(START-1)
+    touch(play,'click',tile.x,tile.y)
+    assert.deepEqual(play.state().game.path,[START])
+  }
+  const {x,y}=projection(320,568).tile(START-1)
+  touch(play,'pointerdown',x+3,y)
+  touch(play,'pointerup',x,y)
+  touch(play,'click',x,y)
+  assert.deepEqual(play.state().game.path,[START,START-1])
+})
+
+test('a swipe onto a 3PT space does not shoot until requested',t=>{
+  const game=newGame()
+  game.players[0].cell=SHOT+COLS
+  const play=load(t,{game},390,844)
+  play.rollPair(2,2)
+  const {x,y}=projection(390,844).tile(SHOT)
+  touch(play,'pointerdown',x,y+52)
+  touch(play,'pointerup',x,y)
+  touch(play,'click',x,y)
+  assert.equal(play.state().game.phase,'move')
+  assert.equal(play.by('action').textContent,'Shoot now')
+  play.by('action').click()
+  play.drag(.7)
+  play.tick(4500)
+  assert.deepEqual(play.state().game.shots,[true])
+})
+
+test('a swipe away from the small Finish tile can still win the race',t=>{
+  const game=newGame()
+  Object.assign(game.players[0],{cell:FINISH+COLS,makes:4,red:true,orange:true})
+  const play=load(t,{game},844,390)
+  play.rollPair(3,3)
+  touch(play,'pointerdown',320,250)
+  touch(play,'pointerup',320,200)
+  assert.equal(play.state().game.phase,'won')
+  assert.equal(play.by('dialog').open,true)
+})
+
+test('a blocked audio device cannot prevent rolling and completing a turn',t=>{
+  class BlockedAudio { constructor(){throw new Error('Device unavailable')} }
+  const play=load(t,undefined,844,390,BlockedAudio)
+  play.startGame()
+  passTurn(play)
+  assert.equal(play.state().game.active,1)
+  assert.equal(play.state().game.phase,'roll')
+})
+
 test('opening src/index.html directly selects the offline game before any module requests',t=>{
   const source=new URL('../src/index.html',import.meta.url)
   const launcher=new JSDOM(readFileSync(source,'utf8'))
@@ -1006,6 +1096,24 @@ function ready(play,name) {
   assert.equal(play.by('dialogBody').querySelector('[aria-pressed=true]'),null)
   return [...play.by('dialogBody').querySelectorAll('.privateChoices button')]
 }
+
+test('a newer save immediately covers a private pick and prevents stale commits',t=>{
+  const play=dealPair(t,24,1)
+  const {by,state}=play
+  const [pass]=ready(play,'Alex')
+  pass.click()
+  const lock=by('lockIn')
+  const w=by('scene').ownerDocument.defaultView
+  const newer={...state(),sound:false}
+  w.localStorage.setItem(storage,JSON.stringify(newer))
+  w.dispatchEvent(new w.StorageEvent('storage',{key:storage,newValue:JSON.stringify(newer)}))
+  assert.equal(by('dialog').dataset.privacy,undefined)
+  assert.ok(by('reloadMatch'))
+  assert.equal(by('dialogBody').querySelector('.privateChoices'),null)
+  assert.equal(by('dialog').dispatchEvent(new w.Event('cancel',{cancelable:true})),false)
+  lock.click()
+  assert.deepEqual(state(),newer)
+})
 
 test('Hero Ball conceals draft picks on focus changes and reload, blocks shortcuts and cannot skip a handoff',t=>{
   let play=dealPair(t,24,1)

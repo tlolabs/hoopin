@@ -40,7 +40,7 @@ export const orangeCards = [
   ['Ice the Shooter', 'An opponent picks your spot. Shoot with all guides off. Make it for a shield or give your opponent 3 extra moves.'],
   ['Triple-Double', 'Roll six dice. Hold pairs and reroll singles up to twice. Three pairs earn a shield and 3 moves, two earn a reroll, one breaks even, none sends you back 2 steps.'],
   ['Shot Selection', 'Take one shot. A free throw earns 2 moves, a three-pointer earns 4, and a half-court shot earns 8. Miss and retrace half the reward.'],
-  ['Knockout', 'One free throw per player each round. A miss eliminates you unless everyone misses. Last player standing earns a shield and 4 extra moves.'],
+  ['Knockout', 'One free throw each per round. A miss eliminates you unless everyone misses. After 3 straight rounds without an elimination, a random draw picks a winner from those left. The winner earns a shield and 4 extra moves.'],
   ['No-Look Pass', 'Without talking, pick the same lane. Match first try for Early Stop each, second try for 3 extra moves each. Miss twice and both retrace 2 steps.'],
   ['The Bank Is Open', 'Call glass. Bank in a three for Move Bank. Any other make earns 2 extra moves. Miss and retrace 2 steps.'],
   ['Pick and Roll', 'Call a number. Your partner chooses how many dice to roll. Any die showing your number wins the chosen reward for both of you. No match sends you both back 2 steps.'],
@@ -467,15 +467,22 @@ function* play(g,id,random) {
       return (yield* shot(spot)).made?finish('Made!',bonus(reward)):finish('Missed.',back(reward/2))
     }
     case 36: {
-      let live=order,previous=''
+      const win=(i,prefix='')=>finish(prefix+name(i)+' wins!',power('shield',i),bonus(4,i))
+      // Older matches can have more than three tied rounds. Replay every
+      // saved shot and break ties only when a new shot completes a round.
+      const savedShots=g.challenge?.answers?.length ?? 0
+      let live=order,previous='',ties=0,shots=0
       for(let round=1;;round++) {
         const survivors=[]
         for(const i of live) {
           const prompt=previous+'Round '+round+' · '+live.length+' shooting · '+survivors.length+' through'
           if((yield* shot(5,i,prompt)).made) survivors.push(i)
+          shots++
         }
-        if(survivors.length===1) return finish(name(survivors[0])+' wins!',power('shield',survivors[0]),bonus(4,survivors[0]))
-        previous=survivors.length?'':'All missed. Replay! '
+        if(survivors.length===1) return win(survivors[0])
+        ties=!survivors.length || survivors.length===live.length ? ties+1 : 0
+        if(ties>=3 && shots>savedShots) return win(pick(live),'Tiebreak draw · ')
+        previous=ties>=2?'Another tie triggers a draw. ':!survivors.length?'All missed. Replay! ':''
         if(survivors.length) live=survivors
       }
     }
