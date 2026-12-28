@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
-import { readFile,writeFile,mkdir } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { copyFile,readFile,writeFile,mkdir } from 'node:fs/promises'
 
 // Inline graphics, fonts, and cheer audio for a single offline-playable game.
 async function bundle(path,loader) {
@@ -21,3 +22,11 @@ const result=html.replace('<link rel="stylesheet" href="./styles.css">',()=>'<st
 await mkdir('dist',{recursive:true})
 await writeFile('dist/index.html',result)
 console.log('Built dist/index.html ('+Math.round(Buffer.byteLength(result)/1024)+' KiB)')
+
+// Sharing clients fetch these images separately. Gameplay stays self-contained.
+const images=['hoopin-share.jpg','apple-touch-icon.png']
+for (const image of images) await copyFile('src/'+image,'dist/'+image)
+if (process.argv.includes('--dreamhost')) {
+  execFileSync('zip',['-9','-X','-FS','../Hoopin-DreamHost.zip','index.html',...images],
+    {cwd:'dist',stdio:'inherit'})
+}
